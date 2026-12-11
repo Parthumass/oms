@@ -4,6 +4,9 @@ import { useAuth } from '../lib/auth'
 import { fmtDate, friendly, loginName, today } from '../lib/util'
 import { Modal, Tabs } from '../components/ui'
 import { useTeams } from './Teams'
+import ClassFeedback from '../components/ClassFeedback'
+
+const FEEDBACK = 'Class feedback'
 
 const BUCKET = 'task-files'
 const MAX_MB = 20
@@ -20,8 +23,23 @@ export default function Tasks() {
   const teams = useTeams()
   // anyone in a team can give tasks to that team; otherwise only the admin team, board and centre leads
   const canGive = a.canManage || teams.length > 0
-  const tabs = ['My tasks', ...(canGive ? ['Given by me'] : []), ...(teams.length ? ['Team tasks'] : []), ...(a.isStaff ? ['All tasks'] : [])]
   const [tab, setTab] = useState(a.canManage ? 'Given by me' : 'My tasks')
+  // classes this person has been asked to observe: shown on the tab, and opened first if there is nothing else to do
+  const [fb, setFb] = useState(0)
+  const fbTab = fb ? `${FEEDBACK} (${fb})` : FEEDBACK
+  const countFb = useCallback(async () => {
+    const { count } = await supabase.from('class_observations').select('id', { count: 'exact', head: true }).eq('observer', me).eq('status', 'To do')
+    setFb(count ?? 0)
+    return count ?? 0
+  }, [me])
+  useEffect(() => {
+    countFb().then(async n => {
+      if (!n || a.canManage) return
+      const { count } = await supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('assignee', me).in('status', OPEN)
+      if (!count) setTab(FEEDBACK)
+    })
+  }, [countFb, a.canManage, me])
+  const tabs = ['My tasks', ...(canGive ? ['Given by me'] : []), ...(teams.length ? ['Team tasks'] : []), ...(a.isStaff ? ['All tasks'] : []), fbTab]
   const [rows, setRows] = useState<any[]>([])
   const [people, setPeople] = useState<any[]>([])
   const [showDone, setShowDone] = useState(false)
@@ -51,8 +69,8 @@ export default function Tasks() {
   return (
     <>
       <h1>Tasks</h1>
-      {tabs.length > 1 && <Tabs tabs={tabs} value={tab} onChange={setTab} />}
-      <section className="card">
+      {tabs.length > 1 && <Tabs tabs={tabs} value={tab === FEEDBACK ? fbTab : tab} onChange={t => setTab(t.startsWith(FEEDBACK) ? FEEDBACK : t)} />}
+      {tab === FEEDBACK ? <ClassFeedback onChanged={countFb} /> : <section className="card">
         <div className="card-head wrap">
           <h2>{tab} <span className="count">{shown.length}</span></h2>
           <div className="row">
@@ -81,7 +99,7 @@ export default function Tasks() {
             ))}
           </tbody>
         </table></div>
-      </section>
+      </section>}
       {creating && <TaskForm people={people} teams={teams} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); load() }} />}
       {open && <TaskDetail task={open} people={people} onClose={() => { setOpen(null); load() }} />}
     </>
@@ -333,8 +351,11 @@ export function useMyOpenTasks(enabled: boolean, userId?: string) {
   useEffect(() => {
     if (!enabled || !userId) return
     let stop = false
-    const run = () => supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('assignee', userId).in('status', OPEN)
-      .then(({ count }) => { if (!stop) setN(count ?? 0) })
+    // tasks to do, plus classes this person has been asked to observe
+    const run = () => Promise.all([
+      supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('assignee', userId).in('status', OPEN),
+      supabase.from('class_observations').select('id', { count: 'exact', head: true }).eq('observer', userId).eq('status', 'To do'),
+    ]).then(([t, o]) => { if (!stop) setN((t.count ?? 0) + (o.count ?? 0)) })
     run(); const t = setInterval(run, 120000)
     return () => { stop = true; clearInterval(t) }
   }, [enabled, userId])

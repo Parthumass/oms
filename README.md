@@ -124,6 +124,20 @@ For work that is not a class: a social media post, a report, a lesson plan.
 - **Files** are kept in a private Supabase Storage bucket called `task-files`, up to 20 MB each. The free plan
   includes 1 GB of storage in total, so share large videos as a link instead.
 
+## Class feedback (under Tasks)
+
+- **What it is:** someone observes a volunteer's class and fills in a feedback form, three times a year:
+  **Baseline**, **Midline** and **Endline**. It is a tab of **Tasks**, not a separate menu item.
+- **Setting one up:** admins and board members for any volunteer; centre leads for volunteers of their own centre.
+  Choose **I will observe**, or **Ask someone else** for a peer observation (any volunteer, of any centre).
+- **Filling it in:** only the observer can. Seven ratings from 1 to 5 with comments, three written answers and the
+  date of the class. **Save for later** keeps a draft; **Hand in** locks it. The menu count on Tasks includes these.
+- **Sharing:** the volunteer who was observed sees nothing until a centre lead or board member clicks
+  **Share with volunteer**. It can be taken back, or sent back to the observer to redo.
+- **The form:** the admin team and board can change the questions with **Edit the form**. Feedback already handed
+  in keeps the wording it was given under.
+- Database script: `supabase/migrations/028_class_feedback.sql`.
+
 ## One-time setup
 
 1. **Database.** In a new Supabase project, open SQL Editor, paste `supabase/schema.sql`, and run it.
