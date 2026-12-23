@@ -51,11 +51,14 @@ export default function Dashboard() {
     const att = d.att.filter((r: any) => cById[r.class_id])
     const rate = (rows: any[]) => { const m = rows.reduce((x, r) => x + Number(r.marked), 0); return m ? (100 * rows.reduce((x, r) => x + Number(r.present), 0)) / m : null }
     const byClass = classes.map((c: any) => ({ c, pct: rate(att.filter((r: any) => r.class_id === c.id)) }))
-    const byProgram = o.programs.map(p => ({ p, pct: rate(att.filter((r: any) => cById[r.class_id]?.program_id === p.value)), n: classes.filter((c: any) => c.program_id === p.value).length })).filter(x => x.n)
+    const subjectOf = (c: any) => (c?.subject ?? '').trim()
+    const sameSubject = (c: any, s: string) => subjectOf(c).toLowerCase() === s.toLowerCase()
+    const names = [...new Map(classes.map((c: any) => [subjectOf(c).toLowerCase(), subjectOf(c)])).values()].sort((x, y) => (x ? 0 : 1) - (y ? 0 : 1) || x.localeCompare(y))
+    const bySubject = names.map(s => ({ s, pct: rate(att.filter((r: any) => sameSubject(cById[r.class_id], s))), n: classes.filter((c: any) => sameSubject(c, s)).length }))
     const exams = ALL_EXAMS.map(e => { const rows = d.asm.filter((r: any) => r.exam_type === e && cById[r.class_id]); const n = rows.reduce((x: number, r: any) => x + Number(r.scores), 0)
       return { e, n, pct: n ? rows.reduce((x: number, r: any) => x + Number(r.avg_pct) * Number(r.scores), 0) / n : null } }).filter(x => x.n)
-    return { classes, active, overall: rate(att), byClass, byProgram, exams }
-  }, [d, o.programs, centreId])
+    return { classes, active, overall: rate(att), byClass, bySubject, exams }
+  }, [d, centreId])
 
   if (!d || !calc) return <><h1>{a.isVolunteer ? 'My classes' : 'Dashboard'}</h1><p className="muted">Loading…</p></>
 
@@ -81,7 +84,7 @@ export default function Dashboard() {
           {calc.byClass.map(({ c, pct: p }: any) => (
             <div key={c.id} className="card pad class-card">
               <h2>{c.name}</h2>
-              <p className="muted">{o.programs.find(x => x.value === c.program_id)?.label} · {o.allCentres.find(x => x.value === c.centre_id)?.label}</p>
+              <p className="muted">{c.subject ? c.subject + ' · ' : ''}{o.allCentres.find(x => x.value === c.centre_id)?.label}</p>
               <p>{c.class_students?.[0]?.count ?? 0} students{c.weekdays?.length ? ' · ' + c.weekdays.map((w: number) => WEEKDAYS[w]).join(', ') : ''}</p>
               <p>{c.start_time ? <>Starts <b>{istLabel(c.start_time)}</b> <span className="muted">({localTime('2026-01-05', c.start_time).time} your time)</span></> : <span className="muted">Start time not set yet</span>}</p>
               {(c.room_id || c.own_room) && <p>Where: <b>{placeLabel(c, rooms)}</b>{(() => { const link = rooms.find(r => r.id === c.room_id)?.link ?? c.meeting_link; return link && /^https?:\/\//i.test(link) ? <> · <a href={link} target="_blank" rel="noreferrer noopener">Join</a></> : null })()}</p>}
@@ -112,10 +115,10 @@ export default function Dashboard() {
       </div>
       <div className="two">
         <section className="card">
-          <div className="card-head"><h2>Attendance by program</h2></div>
-          <table><thead><tr><th>Program</th><th className="num">Classes</th><th className="num">Attendance</th></tr></thead>
-            <tbody>{calc.byProgram.length === 0 && <tr><td colSpan={3} className="muted">No classes yet.</td></tr>}
-              {calc.byProgram.map(x => <tr key={x.p.value}><td>{x.p.label}</td><td className="num">{x.n}</td><td className="num">{pct(x.pct)}</td></tr>)}</tbody></table>
+          <div className="card-head"><h2>Attendance by subject</h2></div>
+          <table><thead><tr><th>Subject</th><th className="num">Classes</th><th className="num">Attendance</th></tr></thead>
+            <tbody>{calc.bySubject.length === 0 && <tr><td colSpan={3} className="muted">No classes yet.</td></tr>}
+              {calc.bySubject.map(x => <tr key={x.s}><td>{x.s || <span className="muted">No subject yet</span>}</td><td className="num">{x.n}</td><td className="num">{pct(x.pct)}</td></tr>)}</tbody></table>
         </section>
         <section className="card">
           <div className="card-head"><h2>Assessment averages</h2></div>
@@ -127,11 +130,11 @@ export default function Dashboard() {
       <section className="card">
         <div className="card-head"><h2>Classes</h2></div>
         <div className="table-wrap"><table>
-          <thead><tr><th>Class</th><th>Centre</th><th>Program</th><th>Volunteer</th><th className="num">Students</th><th className="num">Attendance</th><th /></tr></thead>
+          <thead><tr><th>Class</th><th>Centre</th><th>Subject</th><th>Volunteer</th><th className="num">Students</th><th className="num">Attendance</th><th /></tr></thead>
           <tbody>{calc.byClass.length === 0 && <tr><td colSpan={7} className="muted">No classes yet.</td></tr>}
             {calc.byClass.map(({ c, pct: p }: any) => (
               <tr key={c.id}><td><b>{c.name}</b>{c.active ? '' : <small className="muted"> closed</small>}</td>
-                <td>{o.allCentres.find(x => x.value === c.centre_id)?.label}</td><td>{o.programs.find(x => x.value === c.program_id)?.label}</td>
+                <td>{o.allCentres.find(x => x.value === c.centre_id)?.label}</td><td>{c.subject}</td>
                 <td>{a.lookups.volunteers.find(v => v.id === c.volunteer_id)?.full_name ?? ''}</td>
                 <td className="num">{c.class_students?.[0]?.count ?? 0}</td><td className="num">{pct(p)}</td>
                 <td className="row-actions"><Link className="link" to={`/attendance?class=${c.id}`}>Open</Link></td></tr>

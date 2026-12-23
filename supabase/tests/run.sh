@@ -795,4 +795,8 @@ t "a partner on the team would still see nothing extra" 7 "select count(*) from 
 tsu "the class is taken out of English" "update classes set subject = null where id = $A1; select 1" "1"
 t "and is gone for the team" 6 "select (select count(*) from classes where id = $A1)||'|'||(select count(*) from students where centre_id = $B1)" "0|0"
 tsu "subject view tidy" "update classes set subject = null; delete from resource_subjects; delete from teams where id = $RT; select 1" "1"
+# ---- a class no longer needs a program ----
+t "a class can be made without a program" 2 "insert into classes(centre_id, name, subject) values ('00000000-0000-0000-0000-0000000000b1', 'No program class', 'English') returning program_id is null" "t"
+tsu "the new class request no longer asks for one" "select position('p_program is null' in pg_get_functiondef((select oid from pg_proc where proname = 'request_schedule')))" "0"
+t "tidy" 1 "delete from classes where name = 'No program class' returning 1" "1"
 echo "passed=$pass failed=$fail"

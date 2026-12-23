@@ -34,9 +34,8 @@ export default function Classes() {
   const fields: Field[] = [
     { key: 'name', label: 'Class name', required: true },
     { key: 'centre_id', label: 'Centre', type: 'select', options: a.isLead ? o.centres : o.allCentres, required: true, locked: a.isLead },
-    { key: 'program_id', label: 'Program', type: 'select', options: o.programs, required: true },
-    { key: 'subject', label: 'Subject', type: 'select', options: subjectNames,
-      help: 'The subjects from the Resources page. The curriculum team of that subject can set up class feedback for this class\'s teachers.' },
+    { key: 'subject', label: 'Subject', type: 'select', options: subjectNames, required: true,
+      help: 'The subjects from the Resources page. The curriculum team of that subject can see this class and set up class feedback for its teachers.' },
     { key: 'volunteer_id', label: 'Volunteer', type: 'select', options: o.allVolunteers,
       help: 'The main teacher of the class. Use Teachers in the list to add more teachers to the same class.' },
     { key: '_t', label: 'Other teachers', form: false, list: r => r.class_teachers?.[0]?.count || '' },

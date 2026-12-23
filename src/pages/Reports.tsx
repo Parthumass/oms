@@ -30,7 +30,7 @@ function AttendanceReport() {
   useEffect(() => {
     Promise.all([
       supabase.from('attendance_summary').select('*').limit(20000),
-      supabase.from('classes').select('id, name, centre_id, program_id').order('name').limit(2000),
+      supabase.from('classes').select('id, name, centre_id, subject').order('name').limit(2000),
       supabase.from('students').select('id, code, full_name, standard, section').limit(5000),
     ]).then(([s, c, st]) => { setRows(s.data ?? []); setClasses(c.data ?? []); setStudents(st.data ?? []) })
   }, [])
@@ -43,7 +43,6 @@ function AttendanceReport() {
     .filter(r => cById[r.class_id] && sById[r.student_id])
     .filter(r => (!centre || cById[r.class_id].centre_id === centre) && (!cls || r.class_id === cls) && (!low || Number(r.pct) < 75))
     .sort((x, y) => sById[x.student_id].full_name.localeCompare(sById[y.student_id].full_name))
-  const prog = (id: string) => o.programs.find(p => p.value === id)?.label ?? ''
   return (
     <section className="card">
       <div className="card-head wrap">
@@ -52,17 +51,17 @@ function AttendanceReport() {
           <select value={cls} onChange={e => setCls(e.target.value)} aria-label="Class"><option value="">All classes</option>{classes.filter(c => !centre || c.centre_id === centre).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
           <label className="check"><input type="checkbox" checked={low} onChange={e => setLow(e.target.checked)} /> Below 75% only</label>
         </div>
-        <button onClick={() => downloadCsv('attendance-report', ['Student', 'Code', 'Std', 'Section', 'Class', 'Program', 'Classes marked', 'Present', '%'],
-          shown.map(r => [sById[r.student_id].full_name, sById[r.student_id].code, sById[r.student_id].standard, sById[r.student_id].section, cById[r.class_id].name, prog(cById[r.class_id].program_id), r.marked, r.present, r.pct]))}>Export</button>
+        <button onClick={() => downloadCsv('attendance-report', ['Student', 'Code', 'Std', 'Section', 'Class', 'Subject', 'Classes marked', 'Present', '%'],
+          shown.map(r => [sById[r.student_id].full_name, sById[r.student_id].code, sById[r.student_id].standard, sById[r.student_id].section, cById[r.class_id].name, cById[r.class_id].subject ?? '', r.marked, r.present, r.pct]))}>Export</button>
       </div>
       <div className="table-wrap"><table>
-        <thead><tr><th>Student</th><th>Class</th><th>Program</th><th className="num">Marked</th><th className="num">Present</th><th className="num">Attendance</th></tr></thead>
+        <thead><tr><th>Student</th><th>Class</th><th>Subject</th><th className="num">Marked</th><th className="num">Present</th><th className="num">Attendance</th></tr></thead>
         <tbody>
           {shown.length === 0 && <tr><td colSpan={6} className="muted">No attendance has been marked yet.</td></tr>}
           {shown.map(r => (
             <tr key={r.class_id + r.student_id}>
               <td><b>{sById[r.student_id].full_name}</b> <small className="muted">{sById[r.student_id].code}</small></td>
-              <td>{cById[r.class_id].name}</td><td>{prog(cById[r.class_id].program_id)}</td>
+              <td>{cById[r.class_id].name}</td><td>{cById[r.class_id].subject}</td>
               <td className="num">{r.marked}</td><td className="num">{r.present}</td>
               <td className="num"><span className={'pill ' + (Number(r.pct) >= 75 ? 'good' : 'warn')}>{pct(r.pct)}</span></td>
             </tr>

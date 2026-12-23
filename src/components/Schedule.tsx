@@ -90,10 +90,7 @@ export function RequestModal({ kind, cls, classes = [], onClose, onSaved }: { ki
               <div className="field"><label htmlFor="rq_centre">Centre</label>
                 <select id="rq_centre" required value={v.centre_id} onChange={e => set('centre_id', e.target.value)}>
                   <option value="">Choose…</option>{o.allCentres.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></div>
-              <div className="field"><label htmlFor="rq_prog">Program</label>
-                <select id="rq_prog" required value={v.program_id} onChange={e => set('program_id', e.target.value)}>
-                  <option value="">Choose…</option>{o.programs.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}</select></div>
-              <div className="field"><label htmlFor="rq_subj">Subject (optional)</label><input id="rq_subj" value={v.subject} onChange={e => set('subject', e.target.value)} /></div>
+              <div className="field"><label htmlFor="rq_subj">Subject</label><input id="rq_subj" required placeholder="e.g. English" value={v.subject} onChange={e => set('subject', e.target.value)} /></div>
               <div className="field"><label>Class days</label>
                 <div className="chips">{WEEKDAYS.map((d, i) => <button type="button" key={d} className={'chip' + (v.weekdays.includes(i) ? ' on' : '')} aria-pressed={v.weekdays.includes(i)}
                   onClick={() => set('weekdays', v.weekdays.includes(i) ? v.weekdays.filter((x: number) => x !== i) : [...v.weekdays, i].sort())}>{d}</button>)}</div></div>

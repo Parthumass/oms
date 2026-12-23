@@ -174,7 +174,7 @@ export default function Attendance() {
         </div>
         {cls && (
           <p className="muted hint">
-            {o.programs.find(p => p.value === cls.program_id)?.label} · {o.allCentres.find(c => c.value === cls.centre_id)?.label}
+            {cls.subject ? cls.subject + ' · ' : ''}{o.allCentres.find(c => c.value === cls.centre_id)?.label}
             {[cls.volunteer_id, ...extraTeachers(cls)].map(volName).filter(Boolean).map(n => ` · ${n}`).join('')}
             {canEditAll || sessions.some(canEdit) ? ' · Click a box: X = present, AB = absent, click again to clear. All X under a date marks everyone present; then click the absent ones.' : ' · View only.'}
           </p>
