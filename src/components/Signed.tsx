@@ -20,17 +20,16 @@ export function useSigners(centreIds: string[]) {
   return signers
 }
 
-/** Signature blocks side by side. Each person gets their own: the name written as a signature, a line, the printed name and the role. */
+/** One block per role. When a role has two people (two centre leads), their signatures sit next to each other over one line, with both names under it. */
 export function SignatureRow({ slots }: { slots: { role: string; names?: string[] }[] }) {
-  const blocks = slots.flatMap(s => (s.names?.length ? s.names.map(n => ({ role: s.role, name: n as string | null })) : [{ role: s.role, name: null }]))
   return (
     <footer className="rc-signs">
-      {blocks.map((b, i) => (
-        <div className="rc-sign" key={i}>
-          <div className="rc-sig">{b.name ? <span><small>Signed by</small><i>{b.name}</i></span> : '\u00a0'}</div>
-          <b>{b.name ?? '\u00a0'}</b>{b.role}
+      {slots.map(s => { const names = s.names ?? []; return (
+        <div className="rc-sign" key={s.role} style={{ flexGrow: Math.max(1, names.length) }}>
+          <div className="rc-sig">{names.length ? names.map(n => <span key={n}><small>Signed by</small><i>{n}</i></span>) : '\u00a0'}</div>
+          <b>{names.length ? names.join(' / ') : '\u00a0'}</b>{s.role}
         </div>
-      ))}
+      ) })}
     </footer>
   )
 }
