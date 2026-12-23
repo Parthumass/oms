@@ -6,6 +6,7 @@ export type Role = 'admin' | 'board' | 'centre_lead' | 'volunteer' | 'partner'
 export type Profile = {
   id: string; email: string; code: string | null; title: string | null; full_name: string | null; role: Role | null
   centre_id: string | null; partner_id: string | null; volunteer_id: string | null; active: boolean
+  must_change_password?: boolean
 }
 type Lookups = { centres: any[]; programs: any[]; volunteers: any[]; partners: any[] }
 type Ctx = {
@@ -63,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (cancelled) return
       setViewAs(st?.target ? { realName: st.real_name, expiresAt: st.expires_at } : null)
       setProfile(data as Profile | null)
-      if (data?.role && data.active) await reloadLookups()
+      if (data?.role && data.active && !data.must_change_password) await reloadLookups()
       if (!cancelled) setLoading(false)
     })()
     return () => { cancelled = true }

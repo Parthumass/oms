@@ -6,7 +6,7 @@ import { useState } from 'react'
 import Login from './pages/Login'
 import Join from './pages/Join'
 import { AgreementGate, MyAgreement, useAgreementStatus } from './components/Agreement'
-import { ChangeMyPassword } from './components/Logins'
+import { ChangeMyPassword, FirstPassword } from './components/Logins'
 import { MyMailPrefs } from './components/Mail'
 import { ViewAsBanner, ViewAsPicker, stopViewAs } from './components/ViewAs'
 import Dashboard from './pages/Dashboard'
@@ -57,6 +57,7 @@ export default function App() {
   if (where.pathname === '/join') return <Join />
   if (a.loading) return <Center><p className="muted">Loading…</p></Center>
   if (!a.session) return <Login />
+  if (a.profile?.must_change_password && !a.viewAs) return <Center><FirstPassword name={loginName(a.session.user.email)} /></Center>
   const role = a.profile?.active ? a.profile.role : null
   if (!role) {
     return (

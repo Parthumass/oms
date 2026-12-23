@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth, Role } from '../lib/auth'
-import { friendly, genPassword, loginName } from '../lib/util'
+import { START_PASSWORD, friendly, genPassword, loginName } from '../lib/util'
 import { Modal, Opt } from './ui'
 
 export const ROLES: { value: Role; label: string }[] = [
@@ -16,7 +16,7 @@ function Handover({ login, password, code, onClose, isReset }: { login: string; 
     <>
       <p className="ok">{isReset ? 'Password changed.' : 'Login created.'} Pass these details on now; the password is not shown again.</p>
       <pre className="creds">{text}</pre>
-      <p className="muted">They can change the password themselves after signing in, using <b>Change password</b> at the bottom of the menu.</p>
+      <p className="muted">The first time they sign in, the portal asks them to set a password of their own before anything else opens.</p>
       <div className="actions">
         <button onClick={async () => { try { await navigator.clipboard.writeText(text); setCopied(true) } catch { setCopied(false) } }}>{copied ? 'Copied' : 'Copy details'}</button>
         <span className="grow" /><button className="primary" onClick={onClose}>Done</button>
@@ -30,8 +30,8 @@ function PasswordField({ value, onChange }: { value: string; onChange: (v: strin
     <div className="field span">
       <label htmlFor="lg_pw">First password</label>
       <div className="row"><input id="lg_pw" className="grow" required minLength={8} autoComplete="off" value={value} onChange={e => onChange(e.target.value)} />
-        <button type="button" onClick={() => onChange(genPassword())}>New suggestion</button></div>
-      <small>At least 8 characters. You hand this to the person; they can change it later.</small>
+        <button type="button" onClick={() => onChange(value === START_PASSWORD ? genPassword() : START_PASSWORD)}>{value === START_PASSWORD ? 'Random instead' : 'Use the usual one'}</button></div>
+      <small>At least 8 characters. You hand this to the person. They must replace it with their own password the first time they sign in.</small>
     </div>
   )
 }
@@ -45,7 +45,7 @@ export function CreateLogin(p: {
   const roles = ROLES.filter(r => (a.isAdmin ? true : a.profile?.role === 'board' ? r.value !== 'admin' : r.value === 'volunteer'))
   const [v, setV] = useState<any>({
     role: p.preset?.role ?? (a.isLead ? 'volunteer' : ''), volunteer_id: p.preset?.volunteer_id ?? '', full_name: p.preset?.full_name ?? '',
-    login: p.preset?.login ?? '', password: genPassword(), centre_id: '', partner_id: '',
+    login: p.preset?.login ?? '', password: START_PASSWORD, centre_id: '', partner_id: '',
   })
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -94,7 +94,7 @@ export function CreateLogin(p: {
 
 /** Set a new password for someone else (they forgot theirs). */
 export function ResetPassword({ profile, onClose }: { profile: { id: string; email: string; full_name?: string | null }; onClose: () => void }) {
-  const [pw, setPw] = useState(genPassword())
+  const [pw, setPw] = useState(START_PASSWORD)
   const [err, setErr] = useState('')
   const [done, setDone] = useState(false)
   const save = async (e: React.FormEvent) => {
@@ -106,13 +106,40 @@ export function ResetPassword({ profile, onClose }: { profile: { id: string; ema
     <Modal title={`Reset password: ${profile.full_name || loginName(profile.email)}`} onClose={onClose}>
       {done ? <Handover isReset login={loginName(profile.email)} password={pw} onClose={onClose} /> : (
         <form onSubmit={save}>
-          <p className="muted">This replaces their current password straight away.</p>
+          <p className="muted">This replaces their current password straight away. They will be asked to set their own again when they next sign in.</p>
           <div className="form-grid"><PasswordField value={pw} onChange={setPw} /></div>
           {err && <p className="error">{err}</p>}
           <div className="actions"><span className="grow" /><button type="button" onClick={onClose}>Cancel</button><button className="primary">Set new password</button></div>
         </form>
       )}
     </Modal>
+  )
+}
+
+/** Shown instead of the portal while a login still has the password someone else gave it. */
+export function FirstPassword({ name }: { name: string }) {
+  const [a, setA] = useState('')
+  const [b, setB] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr('')
+    if (a !== b) return setErr('The two passwords do not match.')
+    setBusy(true)
+    const { error } = await supabase.rpc('change_my_password', { p_password: a })
+    if (error) { setBusy(false); return setErr(friendly(error)) }
+    window.location.reload()
+  }
+  return (
+    <form onSubmit={save} className="first-pw">
+      <h1>Set your own password</h1>
+      <p>You are signed in as <b>{name}</b> with a starting password that other people know. Choose a password of your own to open the portal.</p>
+      <div className="field"><label htmlFor="fp_a">New password</label><input id="fp_a" type="password" required minLength={8} autoFocus autoComplete="new-password" value={a} onChange={e => setA(e.target.value)} />
+        <small>At least 8 characters, and not the starting password.</small></div>
+      <div className="field"><label htmlFor="fp_b">New password again</label><input id="fp_b" type="password" required minLength={8} autoComplete="new-password" value={b} onChange={e => setB(e.target.value)} /></div>
+      {err && <p className="error">{err}</p>}
+      <div className="actions"><button type="button" onClick={() => supabase.auth.signOut()}>Sign out</button><span className="grow" /><button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save and open the portal'}</button></div>
+    </form>
   )
 }
 

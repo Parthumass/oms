@@ -56,6 +56,9 @@ export function nameLogin(fullName?: string | null) {
   return v.length >= 3 ? v + NAME_LOGIN_DOMAIN : ''
 }
 /** A first password that is easy to read out: three groups of four, no look-alike characters. */
+/** The starting password suggested for every new login and reset. Its owner has to replace it at first sign-in. */
+export const START_PASSWORD = 'Pef@1234'
+
 export function genPassword() {
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789'
   const r = new Uint32Array(12); crypto.getRandomValues(r)
