@@ -60,7 +60,7 @@ export function CreateLogin(p: {
       p_partner: v.role === 'partner' ? v.partner_id || null : null,
     })
     setBusy(false)
-    if (error) return setErr(friendly(error))
+    if (error) return setErr(/login name is already taken/i.test(error.message ?? '') ? 'That login name is already taken. Add a number to it, for example ' + (v.login.includes('@') ? v.login.replace('@', '2@') : v.login + '2') + '.' : friendly(error))
     setDone(data as any)
   }
   const finish = () => { p.onDone(); p.onClose() }
@@ -71,7 +71,7 @@ export function CreateLogin(p: {
           <div className="form-grid">
             <div className="field"><label htmlFor="lg_name">Full name</label><input id="lg_name" required value={v.full_name} onChange={e => set('full_name', e.target.value)} /></div>
             <div className="field"><label htmlFor="lg_login">Login name (optional)</label><input id="lg_login" autoComplete="off" value={v.login} onChange={e => set('login', e.target.value)} />
-              <small>Leave empty and they sign in with their ID, for example PEF01BD.</small></div>
+              <small>{p.preset?.role === 'volunteer' ? 'Their name as one word, for example ashaverma@pratyagra.org. It is only a login name, not a mailbox. If it is taken, add a number: ashaverma2@pratyagra.org.' : 'Leave empty and they sign in with their ID, for example PEF01BD.'}</small></div>
             <div className="field"><label htmlFor="lg_role">Role</label>
               <select id="lg_role" required disabled={!!p.preset || roles.length === 1} value={v.role} onChange={e => set('role', e.target.value)}>
                 <option value="">Select…</option>{roles.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}</select></div>

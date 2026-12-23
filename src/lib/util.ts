@@ -49,6 +49,12 @@ export function friendly(err: any): string {
 export const LOGIN_DOMAIN = '@portal.pratyagra.org'
 export const toEmail = (login: string) => { const v = login.trim().toLowerCase(); return v.includes('@') ? v : v + LOGIN_DOMAIN }
 export const loginName = (email?: string | null) => (email ?? '').endsWith(LOGIN_DOMAIN) ? (email as string).slice(0, -LOGIN_DOMAIN.length) : email ?? ''
+/** The login name suggested for a volunteer: their name as one word at pratyagra.org, like the board's logins. */
+export const NAME_LOGIN_DOMAIN = '@pratyagra.org'
+export function nameLogin(fullName?: string | null) {
+  const v = (fullName ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  return v.length >= 3 ? v + NAME_LOGIN_DOMAIN : ''
+}
 /** A first password that is easy to read out: three groups of four, no look-alike characters. */
 export function genPassword() {
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789'

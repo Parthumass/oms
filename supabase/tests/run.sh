@@ -7,7 +7,7 @@ tsu(){ got="$($P -c "$2" 2>&1 | tr '\n' ' ' | sed 's/ *$//')"; if [[ "$got" == $
 t(){ got="$(q "$2" "$3" | sed 's/ *$//')"; if [[ "$got" == $4 ]]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL [$1] got: $got | want: $4"; fi; }
 S="select string_agg(full_name,',' order by full_name) from students"
 t "codes"            1 "select string_agg(code,',' order by code) from students" "BPL0001S,BPL0002S,BPL0003S,ODS0001S,ODS0002S"
-t "vol codes"        1 "select string_agg(code,',' order by code) from volunteers" "BPL0001V,BPL0002V,ODS0001V"
+t "vol codes"        1 "select string_agg(code,',' order by code) from volunteers" "PEF0001V,PEF0002V,PEF0003V"
 t "roles assigned"   1 "select count(*) from profiles where role is not null" "9"
 t "admin students"   1 "$S" "Stu B1,Stu B2,Stu B3,Stu O1,Stu O2"
 t "board students"   a "select count(*) from students" "5"
@@ -71,8 +71,8 @@ t "vol2 cannot see vol1 assessment" 5 "select count(*) from assessments" "0"
 t "partnerU sees assessment" 7 "select count(*) from assessment_scores" "1"
 t "summary view obeys rules (vol2)" 5 "select count(*) from attendance_summary" "1"
 t "summary view admin" 1 "select count(*) from attendance_summary" "4"
-t "hours view vol1 own only" 4 "select string_agg(code,',') from volunteer_hours" "BPL0001V"
-t "hours classes_taken" 1 "select classes_taken from volunteer_hours where code='BPL0001V'" "2"
+t "hours view vol1 own only" 4 "select string_agg(code,',') from volunteer_hours" "PEF0001V"
+t "hours classes_taken" 1 "select classes_taken from volunteer_hours where code='PEF0001V'" "2"
 # holistic
 t "vol1 holistic own student" 4 "insert into holistic_assessments(student_id,volunteer_id,kind,overall) values ('00000000-0000-0000-0000-0000000000f1','00000000-0000-0000-0000-0000000000e1','Baseline',7) returning 1" "1"
 t "vol1 holistic other student" 4 "insert into holistic_assessments(student_id,volunteer_id,kind) values ('00000000-0000-0000-0000-0000000000f3','00000000-0000-0000-0000-0000000000e1','Baseline')" "*row-level security*"
@@ -149,7 +149,7 @@ t "end before start refused" 4 "select log_time_off('Medical', current_date+2, c
 t "unknown type refused" 4 "select log_time_off('Party', current_date, current_date, 'x')" "*check constraint*"
 t "partner cannot log time off" 8 "select log_time_off('Medical', current_date, current_date, 'x')" "*Sign in first*"
 t "vol1 logs a trip" 4 "select log_time_off('Vacation or trip', current_date+3, current_date+6, 'Family wedding') is not null" "t"
-t "name and centre filled from the login" 4 "select person_name || '|' || person_code || '|' || (centre_id = '00000000-0000-0000-0000-0000000000b1') from time_off" "Vol One|BPL0001V|true"
+t "name and centre filled from the login" 4 "select person_name || '|' || person_code || '|' || (centre_id = '00000000-0000-0000-0000-0000000000b1') from time_off" "Vol One|PEF0001V|true"
 tsu "emails: one to the person, one to the centre lead, none to admin" "select string_agg(to_email, ',' order by to_email) from email_outbox where kind='time_off'" "leadb@mail.test,v1@mail.test"
 t "vol2 cannot see vol1 time off" 5 "select count(*) from time_off" "0"
 t "leadO cannot see BPL time off" 3 "select count(*) from time_off" "0"
@@ -215,7 +215,7 @@ t "vol cannot self-assign" 4 "insert into training_assignments(topic_id,voluntee
 t "partner sees no assignments" 7 "select count(*) from training_assignments" "0"
 t "admin assigns anyone" 1 "insert into training_assignments(topic_id,volunteer_id) select id,'00000000-0000-0000-0000-0000000000e3' from training_topics where sort=2 returning 1" "1"
 t "attendance at a topic session completes it" 1 "insert into training_sessions(id,title,session_date,topic_id) select '00000000-0000-0000-0000-000000000082','Core 2','2026-11-20',id from training_topics where sort=2; insert into training_attendance(session_id,volunteer_id) values ('00000000-0000-0000-0000-000000000082','00000000-0000-0000-0000-0000000000e1'); select completed_on from training_assignments a join training_topics t on t.id=a.topic_id where t.sort=2 and volunteer_id='00000000-0000-0000-0000-0000000000e1'" "2026-11-20"
-t "hours view counts trainings" 1 "select trainings_assigned||'/'||trainings_done||'/'||core_trainings_done from volunteer_hours where code='BPL0001V'" "1/1/1"
+t "hours view counts trainings" 1 "select trainings_assigned||'/'||trainings_done||'/'||core_trainings_done from volunteer_hours where code='PEF0001V'" "1/1/1"
 # a centre lead who also teaches: link leadO's login to volunteer e3
 $P -c "update profiles set volunteer_id=null, role=null where email='v3@x.org'" -c "update profiles set volunteer_id='00000000-0000-0000-0000-0000000000e3' where email='leado@x.org'" >/dev/null
 t "lead+volunteer logs own time" 3 "insert into non_teaching_logs(volunteer_id,topic,duration_min) values ('00000000-0000-0000-0000-0000000000e3','Planning',30) returning 1" "1"
@@ -249,7 +249,7 @@ t "board cannot reset an admin" a "select public.reset_login_password('00000000-
 t "first-admin helper is not callable by users" 1 "select app.create_first_admin('sneaky','Passw0rd-1','X')" "*permission denied*"
 t "internal insert is not callable by users" 4 "select app.insert_login('a@b.co','Passw0rd-1','X','admin',null,null,null)" "*permission denied*"
 # --- person IDs and deleting a login (migration 004) ---
-tsu "volunteer login takes the volunteer code as its ID" "select code from profiles where email='new.vol@portal.pratyagra.org'" "BPL0003V"
+tsu "volunteer login takes the volunteer code as its ID" "select code from profiles where email='new.vol@portal.pratyagra.org'" "PEF0004V"
 tsu "centre lead gets an L ID" "select code from profiles where email='lead.two@portal.pratyagra.org'" "PEF01L"
 tsu "admin gets a BD ID" "select code from profiles where email='second.admin@portal.pratyagra.org'" "PEF01BD"
 $P -c "update profiles set code='PEF02BD' where email='admin@x.org'" >/dev/null
@@ -535,7 +535,7 @@ t "volunteer cannot set up feedback" 4 "insert into class_observations(id,volunt
 t "lead cannot set up feedback for another centre's volunteer" 2 "insert into class_observations(id,volunteer_id,round,cycle,observer,assigned_by) values ('00000000-0000-0000-0000-0000000000a9','00000000-0000-0000-0000-0000000000e3','Baseline','2027','00000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-000000000002') returning status||'|'||is_peer||'|'||volunteer_name||'|'||observer_name" "*row-level security*"
 t "nobody observes their own class" 2 "insert into class_observations(id,volunteer_id,round,cycle,observer,assigned_by) values ('00000000-0000-0000-0000-0000000000a9','00000000-0000-0000-0000-0000000000e1','Baseline','2027','00000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-000000000002') returning status||'|'||is_peer||'|'||volunteer_name||'|'||observer_name" "*row-level security*"
 t "a partner cannot be the observer" 2 "insert into class_observations(id,volunteer_id,round,cycle,observer,assigned_by) values ('00000000-0000-0000-0000-0000000000a9','00000000-0000-0000-0000-0000000000e1','Baseline','2027','00000000-0000-0000-0000-000000000007','00000000-0000-0000-0000-000000000002') returning status||'|'||is_peer||'|'||volunteer_name||'|'||observer_name" "*row-level security*"
-t "lead asks a peer from another centre to observe" 2 "insert into class_observations(id,volunteer_id,round,cycle,observer,assigned_by) values ('00000000-0000-0000-0000-0000000000a9','00000000-0000-0000-0000-0000000000e1','Baseline','2027','00000000-0000-0000-0000-000000000006','00000000-0000-0000-0000-000000000002') returning status||'|'||is_peer||'|'||volunteer_name||'|'||observer_name" "To do|true|Vol One (BPL0001V)|v3*"
+t "lead asks a peer from another centre to observe" 2 "insert into class_observations(id,volunteer_id,round,cycle,observer,assigned_by) values ('00000000-0000-0000-0000-0000000000a9','00000000-0000-0000-0000-0000000000e1','Baseline','2027','00000000-0000-0000-0000-000000000006','00000000-0000-0000-0000-000000000002') returning status||'|'||is_peer||'|'||volunteer_name||'|'||observer_name" "To do|true|Vol One (PEF0001V)|v3*"
 t "lead sets one up to do themselves" 2 "insert into class_observations(id,volunteer_id,round,cycle,observer,assigned_by) values ('00000000-0000-0000-0000-0000000000aa','00000000-0000-0000-0000-0000000000e1','Baseline','2027','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000002') returning status||'|'||is_peer||'|'||volunteer_name||'|'||observer_name" "To do|false|Vol One*"
 t "board sets one up for any volunteer" a "insert into class_observations(id,volunteer_id,round,cycle,observer,assigned_by) values ('00000000-0000-0000-0000-0000000000ab','00000000-0000-0000-0000-0000000000e3','Baseline','2027','00000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-00000000000a') returning status||'|'||is_peer||'|'||volunteer_name||'|'||observer_name" "To do|true|Vol Three*"
 t "lead sees a choice of observers across centres" 2 "select count(*) from observer_choices()" "10"
@@ -631,4 +631,8 @@ t "board sets up a subject" a "insert into resource_subjects(name) values ('Hind
 t "volunteer cannot delete a resource" 4 "delete from resources returning 1" ""
 t "team member deletes a resource; links and requests go too" 6 "delete from resources returning 1; select count(*) from resource_links; select count(*) from resource_requests" "1 0 0"
 tsu "tidy resources" "delete from resource_subjects; delete from teams where id=$RT; select 1" "1"
+# ---- volunteer codes: always PEF, whatever the centre ----
+tsu "new volunteer under a centre gets a PEF code" "insert into volunteers(full_name, centre_id) values ('Code Check', '00000000-0000-0000-0000-0000000000b2') returning code ~ '^PEF[0-9]{4}V$'" "t"
+tsu "student still gets the centre code" "insert into students(full_name, centre_id) values ('Code Check S', '00000000-0000-0000-0000-0000000000b2') returning code ~ '^ODS[0-9]{4}S$'" "t"
+tsu "tidy code check" "delete from students where full_name='Code Check S'; delete from volunteers where full_name='Code Check'; select 1" "1"
 echo "passed=$pass failed=$fail"

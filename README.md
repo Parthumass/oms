@@ -48,7 +48,7 @@ Every person has one ID, given automatically:
 | Admin team and board | `PEF01BD` |
 | Centre leads | `PEF01L` |
 | Partner logins | `PEF01P` |
-| Volunteers | `PEF0001V` (from the volunteer record; `BPL0001V` if added under a centre) |
+| Volunteers | `PEF0001V` (from the volunteer record; always PEF, whatever their centre) |
 | Students | `BPL0001S` (centre code first) |
 
 If no login name is typed when a login is created, the ID is the login name (capitals or not). An admin can

@@ -4,7 +4,7 @@ import { Field } from '../components/ui'
 import { CreateLogin, ResetPassword } from '../components/Logins'
 import { Applications } from '../components/Applications'
 import { AgreementAdmin, SignedCopy } from '../components/Agreement'
-import { fmtDate } from '../lib/util'
+import { fmtDate, nameLogin } from '../lib/util'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { loginName } from '../lib/util'
@@ -82,7 +82,7 @@ export default function Volunteers() {
           ? (r.status === 'Active' ? <button className="link" onClick={() => setGive(r)}>Give login</button> : null)
           : (logins[r.id].role === 'volunteer' || a.isStaff) && logins[r.id].id !== a.profile?.id && (a.isAdmin || logins[r.id].role !== 'admin')
             ? <button className="link" onClick={() => setReset(logins[r.id])}>Reset password</button> : null} />
-      {give && <CreateLogin preset={{ role: 'volunteer', volunteer_id: give.id, full_name: give.full_name, login: (give.code ?? '').toLowerCase() }}
+      {give && <CreateLogin preset={{ role: 'volunteer', volunteer_id: give.id, full_name: give.full_name, login: nameLogin(give.full_name) || (give.code ?? '').toLowerCase() }}
         centres={o.allCentres} volunteers={o.allVolunteers} partners={o.partners} onClose={() => setGive(null)} onDone={loadLogins} />}
       {editAgreement && <AgreementAdmin onClose={() => setEditAgreement(false)} onChanged={loadSigs} />}
       {showSig && <SignedCopy signature={showSig.sig} personName={showSig.name} onClose={() => setShowSig(null)} />}
