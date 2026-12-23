@@ -76,13 +76,11 @@ export default function Join() {
               {text('referred_by', 'Did a Pratyagra volunteer refer you? Their name')}
               {pick('past_volunteering', 'Have you volunteered before?', PAST)}
             </div>
-            <h3>Emergency contact</h3>
+            <h3>Emergency contact <small className="muted">(optional)</small></h3>
             <div className="form-grid">
-              {text('emergency_name', 'Name and relation', { required: true, placeholder: 'e.g. Asha Iyer (mother)' })}
-              {text('emergency_phone', 'Phone', { required: true, type: 'tel' })}
+              {text('emergency_name', 'Name and relation (optional)', { placeholder: 'e.g. Asha Iyer (mother)' })}
+              {text('emergency_phone', 'Phone (optional)', { type: 'tel' })}
             </div>
-            <div className="field top-gap"><label htmlFor="j_motivation">Why would you like to volunteer?</label>
-              <textarea id="j_motivation" rows={4} maxLength={2000} value={v.motivation ?? ''} onChange={e => set('motivation', e.target.value)} /></div>
             {/* left empty by people; bots fill it in */}
             <div className="hp" aria-hidden="true"><label htmlFor="j_pef_leave_empty">Leave this box empty</label><input id="j_pef_leave_empty" name="pef_leave_empty" tabIndex={-1} autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" value={v.pef_leave_empty} onChange={e => set('pef_leave_empty', e.target.value)} /></div>
             <p className="muted top-gap">Because we work with children, every volunteer reads and signs our <a href={import.meta.env.BASE_URL + AGREEMENT_PDF} target="_blank" rel="noreferrer noopener">volunteer agreement and child protection policy</a> before starting. You will be asked to sign it in the portal once your login is ready.</p>
