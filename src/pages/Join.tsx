@@ -13,7 +13,7 @@ const HEARD = ['A friend or family member', 'Instagram', 'LinkedIn', 'WhatsApp',
 
 /** The public volunteer sign-up form, at /join. No login needed. */
 export default function Join() {
-  const [v, setV] = useState<Record<string, any>>({ consent: false, website: '' })
+  const [v, setV] = useState<Record<string, any>>({ consent: false, pef_leave_empty: '' })
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
@@ -84,7 +84,7 @@ export default function Join() {
             <div className="field top-gap"><label htmlFor="j_motivation">Why would you like to volunteer?</label>
               <textarea id="j_motivation" rows={4} maxLength={2000} value={v.motivation ?? ''} onChange={e => set('motivation', e.target.value)} /></div>
             {/* left empty by people; bots fill it in */}
-            <div className="hp" aria-hidden="true"><label htmlFor="j_website">Website</label><input id="j_website" tabIndex={-1} autoComplete="off" value={v.website} onChange={e => set('website', e.target.value)} /></div>
+            <div className="hp" aria-hidden="true"><label htmlFor="j_pef_leave_empty">Leave this box empty</label><input id="j_pef_leave_empty" name="pef_leave_empty" tabIndex={-1} autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" value={v.pef_leave_empty} onChange={e => set('pef_leave_empty', e.target.value)} /></div>
             <p className="muted top-gap">Because we work with children, every volunteer reads and signs our <a href={import.meta.env.BASE_URL + AGREEMENT_PDF} target="_blank" rel="noreferrer noopener">volunteer agreement and child protection policy</a> before starting. You will be asked to sign it in the portal once your login is ready.</p>
             <label className="check top-gap"><input type="checkbox" checked={!!v.consent} onChange={e => set('consent', e.target.checked)} />
               <span>I agree that Pratyagra Education Foundation may keep these details and contact me about volunteering. They are seen only by the Pratyagra team.<span className="req"> *</span></span></label>
