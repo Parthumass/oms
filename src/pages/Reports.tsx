@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth'
 import { avg, by, downloadCsv, fmtDate, hours, pct } from '../lib/util'
 import { CentreSelect, Tabs } from '../components/ui'
 import { useCentreFilter, useClasses, useOptions } from './common'
+import { PrintSheet } from '../components/Signed'
 
 export default function Reports() {
   const a = useAuth()
@@ -27,6 +28,7 @@ function AttendanceReport() {
   const [students, setStudents] = useState<any[]>([])
   const [picked, setCls] = useState('')
   const [low, setLow] = useState(false)
+  const [printing, setPrinting] = useState(false)
   useEffect(() => {
     Promise.all([
       supabase.from('attendance_summary').select('*').limit(20000),
@@ -43,16 +45,20 @@ function AttendanceReport() {
     .filter(r => cById[r.class_id] && sById[r.student_id])
     .filter(r => (!centre || cById[r.class_id].centre_id === centre) && (!cls || r.class_id === cls) && (!low || Number(r.pct) < 75))
     .sort((x, y) => sById[x.student_id].full_name.localeCompare(sById[y.student_id].full_name))
+  const attHead = ['Student', 'Code', 'Std', 'Section', 'Class', 'Subject', 'Classes marked', 'Present', '%']
+  const attRows = () => shown.map(r => [sById[r.student_id].full_name, sById[r.student_id].code, sById[r.student_id].standard, sById[r.student_id].section, cById[r.class_id].name, cById[r.class_id].subject ?? '', r.marked, r.present, r.pct])
   return (
     <section className="card">
+      {printing && <PrintSheet title="Attendance report" head={attHead} rows={attRows()} onClose={() => setPrinting(false)}
+        facts={[['Centre', centres.find(c => c.value === centre)?.label ?? 'All centres'], ['Class', cls ? cById[cls]?.name : 'All classes'], ['Students', String(new Set(shown.map(r => r.student_id)).size)], ['Filter', low ? 'Below 75% only' : null]]} />}
       <div className="card-head wrap">
         <div className="row">
           <CentreSelect centres={centres} value={centre} onChange={id => { setCentre(id); setCls('') }} />
           <select value={cls} onChange={e => setCls(e.target.value)} aria-label="Class"><option value="">All classes</option>{classes.filter(c => !centre || c.centre_id === centre).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
           <label className="check"><input type="checkbox" checked={low} onChange={e => setLow(e.target.checked)} /> Below 75% only</label>
         </div>
-        <button onClick={() => downloadCsv('attendance-report', ['Student', 'Code', 'Std', 'Section', 'Class', 'Subject', 'Classes marked', 'Present', '%'],
-          shown.map(r => [sById[r.student_id].full_name, sById[r.student_id].code, sById[r.student_id].standard, sById[r.student_id].section, cById[r.class_id].name, cById[r.class_id].subject ?? '', r.marked, r.present, r.pct]))}>Export</button>
+        <div className="row"><button onClick={() => downloadCsv('attendance-report', attHead, attRows())}>Export</button>
+          <button onClick={() => setPrinting(true)}>Print or save as PDF</button></div>
       </div>
       <div className="table-wrap"><table>
         <thead><tr><th>Student</th><th>Class</th><th>Subject</th><th className="num">Marked</th><th className="num">Present</th><th className="num">Attendance</th></tr></thead>
@@ -76,6 +82,7 @@ function AssessmentReport() {
   const { classes, classId, setClassId, centres, centreId, setCentreId } = useClasses()
   const [tests, setTests] = useState<any[]>([])
   const [students, setStudents] = useState<any[]>([])
+  const [printing, setPrinting] = useState(false)
   useEffect(() => {
     if (!classId) return
     Promise.all([
@@ -92,15 +99,21 @@ function AssessmentReport() {
     const e = tests.filter(t => t.exam_type.startsWith('Endline')).map(t => score(t, id)).filter(x => x != null) as number[]
     return b.length && e.length ? avg(e)! - avg(b)! : null
   }
+  const asmHead = ['Student', 'Code', ...tests.map(t => `${t.name || t.exam_type} ${t.assess_date} (% of ${Number(t.max_marks)})`), 'Baseline to Endline']
+  const asmRows = () => students.map(s => [s.full_name, s.code, ...tests.map(t => score(t, s.id) ?? ''), change(s.id)?.toFixed(1) ?? ''])
+  const cur = classes.find(c => c.id === classId)
   return (
     <section className="card">
+      {printing && <PrintSheet title="Assessment report" head={asmHead} rows={asmRows()} onClose={() => setPrinting(false)}
+        note="Marks are shown as a % of each exam's total. The last column is the Endline average minus the Baseline average."
+        facts={[['Centre', centres.find(c => c.value === (cur?.centre_id ?? centreId))?.label], ['Class', cur?.name], ['Subject', cur?.subject], ['Students', String(students.length)]]} />}
       <div className="card-head wrap">
         <div className="row">
           <CentreSelect centres={centres} value={centreId} onChange={setCentreId} />
           <select value={classId} onChange={e => setClassId(e.target.value)} aria-label="Class">{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
         </div>
-        <button onClick={() => downloadCsv('assessment-report', ['Student', 'Code', ...tests.map(t => `${t.name || t.exam_type} ${t.assess_date} (% of ${Number(t.max_marks)})`), 'Baseline to Endline'],
-          students.map(s => [s.full_name, s.code, ...tests.map(t => score(t, s.id) ?? ''), change(s.id)?.toFixed(1) ?? '']))}>Export</button>
+        <div className="row"><button onClick={() => downloadCsv('assessment-report', asmHead, asmRows())}>Export</button>
+          <button onClick={() => setPrinting(true)}>Print or save as PDF</button></div>
       </div>
       <p className="muted hint">Marks as a % of each exam's total, so exams with different totals can be compared. The last column is Endline average minus Baseline average. For marks out of the total, use Assessments, then Report cards.</p>
       <div className="table-wrap"><table>
