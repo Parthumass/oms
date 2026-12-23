@@ -195,7 +195,7 @@ export default function Resources() {
 
       {asking && <AskModal resource={asking} subject={subjectName(asking.subject_id)} onClose={() => setAsking(null)} onSaved={() => { setAsking(null); load() }} />}
       {editing && <ResourceForm row={editing} subjects={subjects.filter(s => manages(s.id))} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
-      {access && <AccessModal resource={access} requests={requests.filter(r => r.resource_id === access.id && r.requested_by !== me)} onClose={() => setAccess(null)} onChanged={load} />}
+      {access && <AccessModal resource={access} requests={requests.filter(r => r.resource_id === access.id)} onClose={() => setAccess(null)} onChanged={load} />}
     </>
   )
 }
@@ -262,17 +262,38 @@ function ResourceForm({ row, subjects, onClose, onSaved }: { row: any; subjects:
   )
 }
 
-/** Everyone who asked for one resource: who has access now, with the reason they gave, and the history. */
+/** One resource: give it to someone directly, and see everyone who has it or asked for it, with their reason and the history. */
 function AccessModal({ resource, requests, onClose, onChanged }: { resource: any; requests: any[]; onClose: () => void; onChanged: () => void }) {
   const [err, setErr] = useState('')
+  const [people, setPeople] = useState<any[]>([])
+  const [person, setPerson] = useState('')
+  const [note, setNote] = useState('')
+  useEffect(() => { supabase.rpc('resource_people').then(({ data }) => setPeople((data ?? []) as any[])) }, [])
   const run = async (call: PromiseLike<{ error: any }>) => { setErr(''); const { error } = await call; if (error) setErr(friendly(error)); else onChanged() }
   const pill = (s: string) => (s === 'Approved' ? 'good' : s === 'Waiting' ? 'info' : 'warn')
+  const has = new Set(requests.filter(r => r.status === 'Approved').map(r => r.requested_by))
+  const give = async (e: React.FormEvent) => {
+    e.preventDefault(); if (!person) return
+    setErr('')
+    const { error } = await supabase.rpc('give_resource', { p_resource: resource.id, p_person: person, p_note: note || null })
+    if (error) return setErr(friendly(error))
+    setPerson(''); setNote(''); onChanged()
+  }
   return (
     <Modal title={`Access: ${resource.title}`} onClose={onClose} wide>
+      <form className="res-give" onSubmit={give}>
+        <div className="field grow"><label htmlFor="give_person">Give access without a request</label>
+          <select id="give_person" value={person} onChange={e => setPerson(e.target.value)}>
+            <option value="">Choose a person…</option>
+            {people.filter(x => !has.has(x.id)).map(x => <option key={x.id} value={x.id}>{x.name}{x.code ? ` (${x.code})` : ''}</option>)}
+          </select></div>
+        <div className="field grow"><label htmlFor="give_note">Note (optional)</label><input id="give_note" value={note} onChange={e => setNote(e.target.value)} /></div>
+        <button className="primary" disabled={!person}>Give access</button>
+      </form>
       {err && <p className="error">{err}</p>}
-      {requests.length === 0 ? <p className="muted">Nobody has asked for this resource yet.</p> : (
+      {requests.length === 0 ? <p className="muted">Nobody has this resource or has asked for it yet.</p> : (
         <div className="table-wrap"><table>
-          <thead><tr><th>Person</th><th>Why they need it</th><th>Status</th><th /></tr></thead>
+          <thead><tr><th>Person</th><th>Reason</th><th>Status</th><th /></tr></thead>
           <tbody>{requests.map(r => (
             <tr key={r.id}>
               <td><b>{r.requester_name}</b><small className="block muted">asked {fmtDate(r.created_at.slice(0, 10))}</small></td>
