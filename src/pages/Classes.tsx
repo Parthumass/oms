@@ -60,7 +60,7 @@ export default function Classes() {
         <button onClick={() => setAsking('extra_class')}>Add an extra class</button>
         <button className={showRooms ? 'on' : ''} aria-pressed={showRooms} onClick={() => setShowRooms(s => !s)}>{showRooms ? 'Hide room schedule' : 'Room schedule'}</button>
       </div>
-      {showRooms && <RoomSchedule key={tick} onClose={() => setShowRooms(false)} />}
+      {showRooms && <RoomSchedule key={'rooms' + tick} onClose={() => setShowRooms(false)} />}
       <ScheduleRequests tick={tick} onChanged={() => setTick(t => t + 1)} />
       <TimeRequests classes={all} onChanged={() => setTick(t => t + 1)} />
       <CoverList classes={all} tick={coverTick} />
