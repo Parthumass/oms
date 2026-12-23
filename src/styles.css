@@ -234,6 +234,7 @@ table.scores input[aria-invalid="true"] { border-color: var(--bad); background: 
 .report-card footer { display: flex; justify-content: space-around; align-items: flex-end; gap: 16px; margin-top: 30px; }
 .report-card.sheet table { font-size: 11.5px; } .report-card.sheet .rc-sign { max-width: 240px; }
 .report-card .rc-sign { flex: 1 1 0; text-align: center; font-size: 11px; min-width: 0; }
+.report-card .rc-sign.multi { flex-grow: 1.25; } .report-card .rc-sign.multi .rc-sig { gap: 4px 6px; } .report-card .rc-sign.multi .rc-sig i { font-size: 15px; } .report-card .rc-sign.multi .rc-sig span { padding: 0 2px 0 5px; }
 .report-card .rc-sign > b { display: block; font-size: 12.5px; min-height: 16px; border-top: 1px solid #1c1626; padding-top: 4px; }
 .report-card .rc-sig { display: flex; flex-wrap: nowrap; justify-content: space-around; align-items: flex-end; gap: 4px 10px; min-height: 38px; padding-bottom: 3px; }
 .report-card .rc-sig span { display: inline-block; text-align: left; border-left: 2px solid #5b3478; border-radius: 7px 0 0 7px; padding: 0 4px 0 7px; }

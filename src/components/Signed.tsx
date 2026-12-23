@@ -25,7 +25,7 @@ export function SignatureRow({ slots }: { slots: { role: string; names?: string[
   return (
     <footer className="rc-signs">
       {slots.map(s => { const names = s.names ?? []; return (
-        <div className="rc-sign" key={s.role} style={{ flexGrow: Math.max(1, names.length) }}>
+        <div className={'rc-sign' + (names.length > 1 ? ' multi' : '')} key={s.role}>
           <div className="rc-sig">{names.length ? names.map(n => <span key={n}><small>Signed by</small><i>{n}</i></span>) : '\u00a0'}</div>
           <b>{names.length ? names.join(' / ') : '\u00a0'}</b>{s.role}
         </div>
