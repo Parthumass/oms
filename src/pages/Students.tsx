@@ -37,7 +37,7 @@ export default function Students() {
   ]
   return (
     <>
-      <Crud title="Students" table="students" fields={fields} order={{ col: 'full_name' }}
+      <Crud title="Students" table="students" byCentre fields={fields} order={{ col: 'full_name' }}
         canAdd canEdit canDelete={a.isAdmin}
         defaults={{ status: 'Active', centre_id: o.myCentre, verified: false }}
         hint="Volunteers and partners see only the name, code and class of their own students. Family details stay with centre leads and the admin team."

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { downloadCsv, fmtDate, fmtDay, friendly, iso, monthLabel, monthRange, today } from '../lib/util'
-import { Modal } from '../components/ui'
+import { CentreSelect, Modal } from '../components/ui'
 import { MODES, useClasses, useOptions } from './common'
 
 type Mark = 'X' | 'AB'
@@ -10,7 +10,7 @@ type Mark = 'X' | 'AB'
 export default function Attendance() {
   const a = useAuth()
   const o = useOptions()
-  const { classes, classId, cls, setClassId, loading: loadingClasses, isTeacher, extraTeachers } = useClasses()
+  const { classes, classId, cls, setClassId, centres, centreId, setCentreId, loading: loadingClasses, isTeacher, extraTeachers } = useClasses()
   const now = new Date()
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() })
   const [students, setStudents] = useState<any[]>([])
@@ -97,12 +97,18 @@ export default function Attendance() {
     setErr('')
     setMark(s, stu, cur === undefined ? 'X' : cur === 'X' ? 'AB' : null)
   }
+  const blanks = (s: any) => students.filter(st => !marks[key(s.id, st.id)] && !notYet(st, s))
   const fillBlanks = async (s: any, value: Mark) => {
-    const rows = students.filter(st => !marks[key(s.id, st.id)] && !notYet(st, s)).map(st => ({ session_id: s.id, student_id: st.id, status: value }))
+    const rows = blanks(s).map(st => ({ session_id: s.id, student_id: st.id, status: value }))
     if (!rows.length) return
+    setErr('')
     const { error } = await supabase.from('attendance').upsert(rows)
     if (error) setErr(friendly(error)); else load()
   }
+  // "Mark all present" works on today's class, or the latest date on the sheet that I may mark.
+  const mine = sessions.filter(canEdit)
+  const markDay = mine.find(s => s.session_date === today()) ?? mine[mine.length - 1] ?? null
+  const markDayLabel = markDay ? (() => { const f = fmtDay(markDay.session_date); return `${f.wd} ${f.day} ${f.mon}` })() : ''
 
   const totals = (st: any) => {
     let x = 0, n = 0
@@ -128,6 +134,7 @@ export default function Attendance() {
       <section className="card">
         <div className="card-head wrap">
           <div className="row">
+            <CentreSelect centres={centres} value={centreId} onChange={setCentreId} />
             <select value={classId} onChange={e => setClassId(e.target.value)} aria-label="Class">
               {classes.map(c => <option key={c.id} value={c.id}>{c.name}{c.active ? '' : ' (closed)'}</option>)}
             </select>
@@ -138,9 +145,15 @@ export default function Attendance() {
             </div>
           </div>
           <div className="row">
+            {markDay && students.length > 0 && (
+              <button className="primary" disabled={loading || blanks(markDay).length === 0} onClick={() => fillBlanks(markDay, 'X')}
+                title={blanks(markDay).length === 0 ? `Everyone is already marked for ${markDayLabel}` : `Marks every unmarked student present (X) for ${markDayLabel}. Absent (AB) marks are kept.`}>
+                Mark all present: {markDayLabel}
+              </button>
+            )}
             {canEditAll && (<>
               <input type="date" value={newDate} max={today()} onChange={e => setNewDate(e.target.value)} aria-label="Class date to add" />
-              <button className="primary" onClick={() => addDate(newDate)}>Add class date</button>
+              <button onClick={() => addDate(newDate)}>Add class date</button>
             </>)}
             <button onClick={exportCsv}>Export</button>
           </div>
@@ -149,7 +162,7 @@ export default function Attendance() {
           <p className="muted hint">
             {o.programs.find(p => p.value === cls.program_id)?.label} · {o.allCentres.find(c => c.value === cls.centre_id)?.label}
             {[cls.volunteer_id, ...extraTeachers(cls)].map(volName).filter(Boolean).map(n => ` · ${n}`).join('')}
-            {canEditAll || sessions.some(canEdit) ? ' · Click a box: X = present, AB = absent, click again to clear.' : ' · View only.'}
+            {canEditAll || sessions.some(canEdit) ? ' · Click a box: X = present, AB = absent, click again to clear. All X under a date marks everyone present; then click the absent ones.' : ' · View only.'}
           </p>
         )}
         {suggestions.length > 0 && (
@@ -175,6 +188,11 @@ export default function Attendance() {
                     <button className="date-btn" onClick={() => setOpen(s)} title="Class details">
                       <small>{f.wd}</small><b>{f.day}</b><small>{f.mon}{s.taught_by ? ' •' : ''}</small>
                     </button>
+                    {canEdit(s) && students.length > 0 && (
+                      <button className="all-x" disabled={loading || blanks(s).length === 0} onClick={() => fillBlanks(s, 'X')}
+                        title="Mark all present: every unmarked student gets X. Absent (AB) marks are kept."
+                        aria-label={`Mark all present on ${fmtDate(s.session_date)}`}>All X</button>
+                    )}
                   </th>
                 ) })}
                 <th className="num">Present</th><th className="num">%</th>

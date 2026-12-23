@@ -3,14 +3,16 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { by, pct, WEEKDAYS } from '../lib/util'
-import { Stat } from '../components/ui'
-import { useOptions } from './common'
+import { CentreSelect, Stat } from '../components/ui'
+import { useCentreFilter, useOptions } from './common'
 import { ALL_EXAMS } from './Assessments'
 import { AskTimeChange, TimeRequests } from '../components/TimeRequests'
 import { CoverList, CoverModal } from '../components/Cover'
 import { istLabel, localTime } from './Calendar'
 import { RequestKind, RequestModal, RoomSchedule, ScheduleRequests, placeLabel } from '../components/Schedule'
 import { useRooms } from './Training'
+
+const NONE: any[] = []
 
 export default function Dashboard() {
   const a = useAuth()
@@ -30,7 +32,7 @@ export default function Dashboard() {
   }, [a.profile])
   useEffect(() => {
     Promise.all([
-      supabase.from('students').select('id, gender, status').limit(10000),
+      supabase.from('students').select('id, gender, status, centre_id').limit(10000),
       supabase.from('classes').select('*, class_students(count)').order('name').limit(2000),
       supabase.from('attendance_summary').select('*').limit(20000),
       supabase.from('assessment_summary').select('*').limit(5000),
@@ -38,17 +40,22 @@ export default function Dashboard() {
     ]).then(([s, c, at, as, h]) => setD({ students: s.data ?? [], classes: c.data ?? [], att: at.data ?? [], asm: as.data ?? [], hours: h.data?.[0] }))
   }, [a.isVolunteer, a.profile])
 
+  // the centre dropdown (board and admin team): everything below is for the picked centre
+  const { centres, centreId, setCentreId } = useCentreFilter(a.isVolunteer ? NONE : d?.classes ?? NONE)
   const calc = useMemo(() => {
     if (!d) return null
-    const active = d.students.filter((s: any) => s.status === 'Active')
-    const cById = by(d.classes as any[], c => c.id)
+    const inCentre = (r: any) => !centreId || r.centre_id === centreId
+    const classes = (d.classes as any[]).filter(inCentre)
+    const active = d.students.filter((s: any) => s.status === 'Active' && inCentre(s))
+    const cById = by(classes, c => c.id)
+    const att = d.att.filter((r: any) => cById[r.class_id])
     const rate = (rows: any[]) => { const m = rows.reduce((x, r) => x + Number(r.marked), 0); return m ? (100 * rows.reduce((x, r) => x + Number(r.present), 0)) / m : null }
-    const byClass = d.classes.map((c: any) => ({ c, pct: rate(d.att.filter((r: any) => r.class_id === c.id)) }))
-    const byProgram = o.programs.map(p => ({ p, pct: rate(d.att.filter((r: any) => cById[r.class_id]?.program_id === p.value)), n: d.classes.filter((c: any) => c.program_id === p.value).length })).filter(x => x.n)
-    const exams = ALL_EXAMS.map(e => { const rows = d.asm.filter((r: any) => r.exam_type === e); const n = rows.reduce((x: number, r: any) => x + Number(r.scores), 0)
+    const byClass = classes.map((c: any) => ({ c, pct: rate(att.filter((r: any) => r.class_id === c.id)) }))
+    const byProgram = o.programs.map(p => ({ p, pct: rate(att.filter((r: any) => cById[r.class_id]?.program_id === p.value)), n: classes.filter((c: any) => c.program_id === p.value).length })).filter(x => x.n)
+    const exams = ALL_EXAMS.map(e => { const rows = d.asm.filter((r: any) => r.exam_type === e && cById[r.class_id]); const n = rows.reduce((x: number, r: any) => x + Number(r.scores), 0)
       return { e, n, pct: n ? rows.reduce((x: number, r: any) => x + Number(r.avg_pct) * Number(r.scores), 0) / n : null } }).filter(x => x.n)
-    return { active, overall: rate(d.att), byClass, byProgram, exams }
-  }, [d, o.programs])
+    return { classes, active, overall: rate(att), byClass, byProgram, exams }
+  }, [d, o.programs, centreId])
 
   if (!d || !calc) return <><h1>{a.isVolunteer ? 'My classes' : 'Dashboard'}</h1><p className="muted">Loading…</p></>
 
@@ -67,7 +74,7 @@ export default function Dashboard() {
           <button onClick={() => setAsking({ kind: 'room' })}>Book a room</button>
           <button className={showRooms ? 'on' : ''} aria-pressed={showRooms} onClick={() => setShowRooms(s => !s)}>{showRooms ? 'Hide room schedule' : 'Room schedule'}</button>
         </div>
-        {showRooms && <RoomSchedule key={reqTick} />}
+        {showRooms && <RoomSchedule key={reqTick} onClose={() => setShowRooms(false)} />}
         <ScheduleRequests tick={reqTick} onChanged={() => setReqTick(t => t + 1)} />
         {d.classes.length === 0 && <p className="card pad muted">No class has been assigned to you yet. Your centre lead will add you to one, or propose one above.</p>}
         <div className="cards">
@@ -92,15 +99,15 @@ export default function Dashboard() {
       </>
     )
   }
-  const vols = a.lookups.volunteers.filter(v => v.status === 'Active' && (a.isStaff || v.centre_id === a.profile?.centre_id))
+  const vols = a.lookups.volunteers.filter(v => v.status === 'Active' && (a.isStaff || v.centre_id === a.profile?.centre_id) && (!centreId || v.centre_id === centreId))
   return (
     <>
-      <h1>Dashboard</h1>
+      <div className="title-row"><h1>Dashboard</h1><CentreSelect centres={centres} value={centreId} onChange={setCentreId} /></div>
       {a.canManage && <CoverList />}
       <div className="stats">
         <Stat label="Active students" value={calc.active.length} sub={`${calc.active.filter((s: any) => s.gender === 'Female').length} girls · ${calc.active.filter((s: any) => s.gender === 'Male').length} boys`} />
         {!a.isPartner && <Stat label="Active volunteers" value={vols.length} />}
-        <Stat label="Classes running" value={d.classes.filter((c: any) => c.active).length} />
+        <Stat label="Classes running" value={calc.classes.filter((c: any) => c.active).length} />
         <Stat label="Overall attendance" value={pct(calc.overall)} />
       </div>
       <div className="two">

@@ -169,3 +169,14 @@ export function Tabs({ tabs, value, onChange }: { tabs: string[]; value: string;
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
   return <div className="stat"><div className="stat-label">{label}</div><div className="stat-value">{value}</div>{sub && <div className="stat-sub">{sub}</div>}</div>
 }
+
+/** Centre dropdown. Shown only when there is more than one centre to choose from. */
+export function CentreSelect({ centres, value, onChange }: { centres: Opt[]; value: string; onChange: (id: string) => void }) {
+  if (centres.length < 2) return null
+  return (
+    <select value={value} onChange={e => onChange(e.target.value)} aria-label="Centre">
+      <option value="">All centres</option>
+      {centres.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+    </select>
+  )
+}

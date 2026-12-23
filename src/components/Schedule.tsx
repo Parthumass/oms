@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { addDaysIso, fmtDate, friendly, iso, today, WEEKDAYS } from '../lib/util'
@@ -114,7 +115,7 @@ export function RequestModal({ kind, cls, classes = [], onClose, onSaved }: { ki
             {v.place === OWN && <div className="field"><label htmlFor="rq_link">Own classroom link (optional)</label><input id="rq_link" inputMode="url" placeholder="https://" value={v.link} onChange={e => set('link', e.target.value)} /></div>}
           </div>
           <div className="field top-gap"><label htmlFor="rq_note">Note (optional)</label><textarea id="rq_note" rows={2} value={v.note} onChange={e => set('note', e.target.value)} /></div>
-          {showRooms && <div className="top-gap"><RoomSchedule startOn={v.date} compact /></div>}
+          {showRooms && <div className="top-gap"><RoomSchedule startOn={v.date} compact onClose={() => setShowRooms(false)} /></div>}
           {err && <p className="error">{err}</p>}
           <div className="actions"><span className="grow" /><button type="button" onClick={onClose}>Cancel</button><button className="primary" disabled={busy}>{busy ? 'Sending…' : 'Send'}</button></div>
         </form>
@@ -202,9 +203,19 @@ export function ScheduleRequests({ tick = 0, onChanged }: { tick?: number; onCha
   </>)
 }
 
-/** Which room is in use when, one week at a time. All times India time. */
-export function RoomSchedule({ startOn, compact }: { startOn?: string; compact?: boolean }) {
+/** Which room is in use when, one week at a time. All times India time. Closes with its X, with Esc, and whenever the page changes. */
+export function RoomSchedule({ startOn, compact, onClose }: { startOn?: string; compact?: boolean; onClose?: () => void }) {
   const rooms = useRooms()
+  const where = useLocation().pathname
+  const openedOn = useRef(where)
+  const close = useRef(onClose); close.current = onClose
+  useEffect(() => { if (where !== openedOn.current) close.current?.() }, [where])
+  useEffect(() => {
+    if (compact) return // inside a form: Esc belongs to the form
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.overlay')) close.current?.() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [compact])
   const sunday = (s: string) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() - d.getDay()); return iso(d) }
   const [from, setFrom] = useState(sunday(startOn ?? today()))
   useEffect(() => { if (startOn) setFrom(sunday(startOn)) }, [startOn])
@@ -225,6 +236,7 @@ export function RoomSchedule({ startOn, compact }: { startOn?: string; compact?:
           <b>{fmtDate(from)} to {fmtDate(addDaysIso(from, 6))}</b>
           <button type="button" onClick={() => setFrom(addDaysIso(from, 7))} aria-label="Next week">›</button>
         </div>
+        {onClose && <button type="button" className="icon close-x" onClick={onClose} aria-label="Close room schedule" title="Close">×</button>}
       </div>
       <p className="muted hint">Times are India time. A room is free whenever nothing is shown. Dashed entries are waiting for approval but already hold the room.</p>
       {err && <p className="error">{err}</p>}

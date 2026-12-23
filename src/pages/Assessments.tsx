@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { avg, downloadCsv, fmtDate, friendly, LOGO, pct, today } from '../lib/util'
-import { Modal, Tabs } from '../components/ui'
+import { CentreSelect, Modal, Tabs } from '../components/ui'
 import { MODES, useClasses, useOptions } from './common'
 
 /** Types offered when setting up an exam. */
@@ -16,7 +16,7 @@ export const examName = (r: any) => r?.name || r?.exam_type || 'Exam'
 
 export default function Assessments() {
   const a = useAuth()
-  const { classes, classId, cls, setClassId, loading: loadingClasses, isTeacher } = useClasses()
+  const { classes, allClasses, classId, cls, setClassId, centres, centreId, setCentreId, loading: loadingClasses, isTeacher } = useClasses()
   const [tab, setTab] = useState('Exams')
   const [rows, setRows] = useState<any[]>([])
   const [students, setStudents] = useState<any[]>([])
@@ -46,9 +46,12 @@ export default function Assessments() {
       {tab === 'Exams' && (
         <section className="card">
           <div className="card-head wrap">
-            <select value={classId} onChange={e => setClassId(e.target.value)} aria-label="Class">
-              {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            <div className="row">
+              <CentreSelect centres={centres} value={centreId} onChange={setCentreId} />
+              <select value={classId} onChange={e => setClassId(e.target.value)} aria-label="Class">
+                {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
             {canSetUp && <button className="primary" onClick={() => setEdit({ class_id: classId, name: '', exam_type: 'Unit Test', assess_date: today(), max_marks: 20, mode: cls.mode, assessment_scores: [] })}>New exam</button>}
           </div>
           <p className="muted hint">{canSetUp
@@ -73,7 +76,8 @@ export default function Assessments() {
           </table></div>
         </section>
       )}
-      {tab === 'Report cards' && <ReportCards classes={classes} classId={classId} setClassId={setClassId} students={students} />}
+      {tab === 'Report cards' && <ReportCards classes={classes} allClasses={allClasses} classId={classId} setClassId={setClassId} students={students}
+        centrePicker={<CentreSelect centres={centres} value={centreId} onChange={setCentreId} />} />}
       {edit && <ExamForm row={edit} students={students} canSetUp={canSetUp} canMark={canMark} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />}
     </>
   )
@@ -194,7 +198,7 @@ async function loadCards(students: any[], classes: any[], volName: (id?: string 
   })
 }
 
-function ReportCards({ classes, classId, setClassId, students }: { classes: any[]; classId: string; setClassId: (id: string) => void; students: any[] }) {
+function ReportCards({ classes, allClasses, classId, setClassId, students, centrePicker }: { classes: any[]; allClasses: any[]; classId: string; setClassId: (id: string) => void; students: any[]; centrePicker?: React.ReactNode }) {
   const a = useAuth()
   const o = useOptions()
   const [cards, setCards] = useState<Card[] | null>(null)
@@ -203,9 +207,9 @@ function ReportCards({ classes, classId, setClassId, students }: { classes: any[
   useEffect(() => {
     let stop = false
     setCards(null)
-    loadCards(students, classes, volName).then(c => { if (!stop) setCards(c) })
+    loadCards(students, allClasses, volName).then(c => { if (!stop) setCards(c) })
     return () => { stop = true }
-  }, [students, classes, volName])
+  }, [students, allClasses, volName])
   const centreName = (id?: string | null) => o.allCentres.find(c => c.value === id)?.label
   const list = cards ?? []
   const exportAll = () => downloadCsv('report-cards', ['Student', 'ID', 'Class', 'Exam', 'Type', 'Date', 'Marks', 'Out of', '%', 'Remarks'],
@@ -213,9 +217,12 @@ function ReportCards({ classes, classId, setClassId, students }: { classes: any[
   return (
     <section className="card">
       <div className="card-head wrap">
-        <select value={classId} onChange={e => setClassId(e.target.value)} aria-label="Class">
-          {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+        <div className="row">
+          {centrePicker}
+          <select value={classId} onChange={e => setClassId(e.target.value)} aria-label="Class">
+            {classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
         <div className="row">
           <button onClick={exportAll} disabled={!list.length}>Export marks</button>
           <button className="primary" onClick={() => setShow(list)} disabled={!list.length}>All report cards</button>

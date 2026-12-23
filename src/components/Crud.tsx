@@ -1,7 +1,8 @@
 import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { downloadCsv, friendly } from '../lib/util'
-import { Field, FormFields, Modal, plain, show } from './ui'
+import { CentreSelect, Field, FormFields, Modal, plain, show } from './ui'
+import { useCentreFilter } from '../pages/common'
 
 type Props = {
   title: string
@@ -22,9 +23,13 @@ type Props = {
   pk?: string
   onChanged?: () => void
   clean?: (values: any) => any
+  /** Rows have a centre_id: offer a centre dropdown above the list. */
+  byCentre?: boolean
   /** Turn a saved row into form values (the opposite of clean). */
   prepare?: (row: any) => any
 }
+
+const NONE: any[] = []
 
 export default function Crud(p: Props) {
   const pk = p.pk ?? 'id'
@@ -50,12 +55,14 @@ export default function Crud(p: Props) {
   useEffect(() => { load() }, [load])
 
   const listFields = p.fields.filter(f => f.list !== false)
+  const { centres, centreId, setCentreId } = useCentreFilter(p.byCentre ? rows : NONE)
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase()
-    if (!s) return rows
-    return rows.filter(r => listFields.some(f => plain(f, r).toLowerCase().includes(s)))
+    const inCentre = centreId ? rows.filter(r => r.centre_id === centreId) : rows
+    if (!s) return inCentre
+    return inCentre.filter(r => listFields.some(f => plain(f, r).toLowerCase().includes(s)))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, q])
+  }, [rows, q, centreId])
 
   const editable = (r: any) => (typeof p.canEdit === 'function' ? p.canEdit(r) : !!p.canEdit)
   const isNew = editing && editing[pk] == null
@@ -83,13 +90,14 @@ export default function Crud(p: Props) {
 
   return (
     <section className="card">
-      <div className="card-head">
+      <div className="card-head wrap">
         <h2>{p.title} <span className="count">{shown.length}</span></h2>
         <div className="row">
           {p.toolbar}
+          <CentreSelect centres={centres} value={centreId} onChange={setCentreId} />
           <input className="search" placeholder="Search" value={q} onChange={e => setQ(e.target.value)} aria-label={'Search ' + p.title} />
           <button onClick={() => downloadCsv(p.title.toLowerCase().replace(/\W+/g, '-'), listFields.map(f => f.label), shown.map(r => listFields.map(f => plain(f, r))))}>Export</button>
-          {p.canAdd && <button className="primary" onClick={() => { setFormErr(''); setEditing({ ...(p.defaults ?? {}) }) }}>{p.addLabel ?? 'Add'}</button>}
+          {p.canAdd && <button className="primary" onClick={() => { setFormErr(''); setEditing({ ...(p.defaults ?? {}), ...(centreId && !p.defaults?.centre_id ? { centre_id: centreId } : {}) }) }}>{p.addLabel ?? 'Add'}</button>}
         </div>
       </div>
       {p.hint && <p className="muted hint">{p.hint}</p>}

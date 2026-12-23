@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { avg, by, downloadCsv, fmtDate, hours, pct } from '../lib/util'
-import { Tabs } from '../components/ui'
-import { useClasses, useOptions } from './common'
+import { CentreSelect, Tabs } from '../components/ui'
+import { useCentreFilter, useClasses, useOptions } from './common'
 
 export default function Reports() {
   const a = useAuth()
@@ -25,8 +25,7 @@ function AttendanceReport() {
   const [rows, setRows] = useState<any[]>([])
   const [classes, setClasses] = useState<any[]>([])
   const [students, setStudents] = useState<any[]>([])
-  const [centre, setCentre] = useState('')
-  const [cls, setCls] = useState('')
+  const [picked, setCls] = useState('')
   const [low, setLow] = useState(false)
   useEffect(() => {
     Promise.all([
@@ -36,18 +35,20 @@ function AttendanceReport() {
     ]).then(([s, c, st]) => { setRows(s.data ?? []); setClasses(c.data ?? []); setStudents(st.data ?? []) })
   }, [])
   const cById = useMemo(() => by(classes, c => c.id), [classes])
+  const { centres, centreId: centre, setCentreId: setCentre } = useCentreFilter(classes)
   const sById = useMemo(() => by(students, s => s.id), [students])
+  // a class picked before the centre changed no longer applies
+  const cls = picked && cById[picked] && (!centre || cById[picked].centre_id === centre) ? picked : ''
   const shown = rows
     .filter(r => cById[r.class_id] && sById[r.student_id])
     .filter(r => (!centre || cById[r.class_id].centre_id === centre) && (!cls || r.class_id === cls) && (!low || Number(r.pct) < 75))
     .sort((x, y) => sById[x.student_id].full_name.localeCompare(sById[y.student_id].full_name))
   const prog = (id: string) => o.programs.find(p => p.value === id)?.label ?? ''
-  const centres = o.allCentres.filter(c => classes.some(k => k.centre_id === c.value))
   return (
     <section className="card">
       <div className="card-head wrap">
         <div className="row">
-          {centres.length > 1 && <select value={centre} onChange={e => { setCentre(e.target.value); setCls('') }} aria-label="Centre"><option value="">All centres</option>{centres.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select>}
+          <CentreSelect centres={centres} value={centre} onChange={id => { setCentre(id); setCls('') }} />
           <select value={cls} onChange={e => setCls(e.target.value)} aria-label="Class"><option value="">All classes</option>{classes.filter(c => !centre || c.centre_id === centre).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
           <label className="check"><input type="checkbox" checked={low} onChange={e => setLow(e.target.checked)} /> Below 75% only</label>
         </div>
@@ -73,7 +74,7 @@ function AttendanceReport() {
 }
 
 function AssessmentReport() {
-  const { classes, classId, setClassId } = useClasses()
+  const { classes, classId, setClassId, centres, centreId, setCentreId } = useClasses()
   const [tests, setTests] = useState<any[]>([])
   const [students, setStudents] = useState<any[]>([])
   useEffect(() => {
@@ -95,7 +96,10 @@ function AssessmentReport() {
   return (
     <section className="card">
       <div className="card-head wrap">
-        <select value={classId} onChange={e => setClassId(e.target.value)} aria-label="Class">{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+        <div className="row">
+          <CentreSelect centres={centres} value={centreId} onChange={setCentreId} />
+          <select value={classId} onChange={e => setClassId(e.target.value)} aria-label="Class">{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+        </div>
         <button onClick={() => downloadCsv('assessment-report', ['Student', 'Code', ...tests.map(t => `${t.name || t.exam_type} ${t.assess_date} (% of ${Number(t.max_marks)})`), 'Baseline to Endline'],
           students.map(s => [s.full_name, s.code, ...tests.map(t => score(t, s.id) ?? ''), change(s.id)?.toFixed(1) ?? '']))}>Export</button>
       </div>
@@ -125,14 +129,17 @@ function HoursReport() {
   const a = useAuth()
   const [rows, setRows] = useState<any[]>([])
   useEffect(() => { supabase.from('volunteer_hours').select('*').order('full_name').limit(5000).then(({ data }) => setRows(data ?? [])) }, [])
-  const shown = rows.filter(r => a.isStaff || r.centre_id === a.profile?.centre_id)
+  const mine = useMemo(() => rows.filter(r => a.isStaff || r.centre_id === a.profile?.centre_id), [rows, a.isStaff, a.profile])
+  const { centres, centreId, setCentreId } = useCentreFilter(mine)
+  const shown = centreId ? mine.filter(r => r.centre_id === centreId) : mine
   const total = (r: any) => Number(r.teaching_min) + Number(r.event_min) + Number(r.other_min)
   const centre = (id: string) => o.allCentres.find(c => c.value === id)?.label ?? ''
   return (
     <section className="card">
-      <div className="card-head"><h2>Volunteer hours <span className="count">{shown.length}</span></h2>
+      <div className="card-head wrap"><h2>Volunteer hours <span className="count">{shown.length}</span></h2>
+        <div className="row"><CentreSelect centres={centres} value={centreId} onChange={setCentreId} />
         <button onClick={() => downloadCsv('volunteer-hours', ['Volunteer', 'Code', 'Centre', 'Status', 'Classes taken', 'Teaching hours', 'Events', 'Event hours', 'Other hours', 'Total hours', 'Trainings assigned', 'Trainings done', 'Core trainings done'],
-          shown.map(r => [r.full_name, r.code, centre(r.centre_id), r.status, r.classes_taken, hours(r.teaching_min), r.events_attended, hours(r.event_min), hours(r.other_min), hours(total(r)), r.trainings_assigned, r.trainings_done, r.core_trainings_done]))}>Export</button></div>
+          shown.map(r => [r.full_name, r.code, centre(r.centre_id), r.status, r.classes_taken, hours(r.teaching_min), r.events_attended, hours(r.event_min), hours(r.other_min), hours(total(r)), r.trainings_assigned, r.trainings_done, r.core_trainings_done]))}>Export</button></div></div>
       <div className="table-wrap"><table>
         <thead><tr><th>Volunteer</th><th>Centre</th><th className="num">Classes</th><th className="num">Teaching h</th><th className="num">Event h</th><th className="num">Other h</th><th className="num">Total h</th><th className="num">Trainings done</th></tr></thead>
         <tbody>

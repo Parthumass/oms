@@ -33,7 +33,7 @@ export default function Events() {
   ]
   return (
     <>
-      <Crud key={tick} title="Events" table="events" select={a.canManage ? '*, event_students(count), event_volunteers(count)' : '*'} fields={fields}
+      <Crud key={tick} title="Events" table="events" byCentre select={a.canManage ? '*, event_students(count), event_volunteers(count)' : '*'} fields={fields}
         order={{ col: 'event_date', asc: false }} canAdd={a.canManage} canEdit={a.canManage} canDelete={a.canManage}
         defaults={{ centre_id: o.myCentre }}
         actions={a.canManage ? r => (<>

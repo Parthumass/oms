@@ -73,7 +73,7 @@ export default function Volunteers() {
     <>
       {a.isStaff && <div className="row wrap page-actions"><button onClick={() => setEditAgreement(true)}>Volunteer agreement</button></div>}
       <Applications onAdded={() => { setTick(t => t + 1); a.reloadLookups() }} />
-      <Crud key={tick} title="Volunteers" table="volunteers" fields={fields} order={{ col: 'full_name' }}
+      <Crud key={tick} title="Volunteers" table="volunteers" byCentre fields={fields} order={{ col: 'full_name' }}
         canAdd canEdit={mine} canDelete={a.isAdmin}
         defaults={{ status: 'Active', centre_id: o.myCentre, verified: false }}
         onChanged={() => { a.reloadLookups(); loadLogins() }}

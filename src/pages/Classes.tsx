@@ -60,11 +60,11 @@ export default function Classes() {
         <button onClick={() => setAsking('extra_class')}>Add an extra class</button>
         <button className={showRooms ? 'on' : ''} aria-pressed={showRooms} onClick={() => setShowRooms(s => !s)}>{showRooms ? 'Hide room schedule' : 'Room schedule'}</button>
       </div>
-      {showRooms && <RoomSchedule key={tick} />}
+      {showRooms && <RoomSchedule key={tick} onClose={() => setShowRooms(false)} />}
       <ScheduleRequests tick={tick} onChanged={() => setTick(t => t + 1)} />
       <TimeRequests classes={all} onChanged={() => setTick(t => t + 1)} />
       <CoverList classes={all} tick={coverTick} />
-      <Crud key={tick} title="Classes" table="classes" select="*, class_students(count), class_teachers(count)" fields={fields} order={{ col: 'name' }}
+      <Crud key={tick} title="Classes" table="classes" byCentre select="*, class_students(count), class_teachers(count)" fields={fields} order={{ col: 'name' }}
         canAdd canEdit canDelete={a.isStaff}
         prepare={r => ({ ...r, room_id: r.own_room ? 'own' : r.room_id ?? '' })}
         clean={v => { const own = v.room_id === 'own'; return { ...v, room_id: own ? null : v.room_id || null, own_room: own, meeting_link: own ? v.meeting_link || null : null } }}
