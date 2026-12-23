@@ -235,10 +235,10 @@ table.scores input[aria-invalid="true"] { border-color: var(--bad); background: 
 .report-card.sheet table { font-size: 11.5px; } .report-card.sheet .rc-sign { max-width: 240px; }
 .report-card .rc-sign { flex: 1 1 0; text-align: center; font-size: 11px; min-width: 0; }
 .report-card .rc-sign > b { display: block; font-size: 12.5px; min-height: 16px; border-top: 1px solid #1c1626; padding-top: 4px; }
-.report-card .rc-sig { display: flex; flex-wrap: nowrap; justify-content: space-around; align-items: flex-end; gap: 4px 10px; min-height: 52px; padding-bottom: 3px; }
+.report-card .rc-sig { display: flex; flex-wrap: nowrap; justify-content: space-around; align-items: flex-end; gap: 4px 10px; min-height: 38px; padding-bottom: 3px; }
 .report-card .rc-sig span { display: inline-block; text-align: left; border-left: 2px solid #5b3478; border-radius: 7px 0 0 7px; padding: 0 4px 0 7px; }
-.report-card .rc-sig small { display: block; font-size: 8px; letter-spacing: .04em; color: #5b3478; }
-.report-card .rc-sig i { display: block; overflow: hidden; text-overflow: ellipsis; font-family: 'Great Vibes', 'Snell Roundhand', 'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', cursive; font-style: normal; font-size: 25px; line-height: 1.15; color: #1c2a5e; white-space: nowrap; }
+.report-card .rc-sig small { display: block; font-size: 6.5px; letter-spacing: .04em; color: #5b3478; }
+.report-card .rc-sig i { display: block; overflow: hidden; text-overflow: ellipsis; font-family: 'Great Vibes', 'Snell Roundhand', 'Segoe Script', 'Brush Script MT', 'Lucida Handwriting', cursive; font-style: normal; font-size: 18px; line-height: 1.15; color: #1c2a5e; white-space: nowrap; }
 .report-card footer { break-inside: avoid; }
 .print-area { display: none; }
 @media print {
