@@ -328,3 +328,12 @@ tr.detail-row td { background: var(--bg); }
 .room-sched:not(.compact) .card-head h2 { margin-right: 8px; }
 .close-x { color: var(--muted); border-radius: 8px; }
 .close-x:hover { color: var(--bad); background: var(--bad-bg); }
+
+/* side menu: Mappings and its sub menu */
+.nav-group, .nav-sub { display: flex; flex-direction: column; gap: 2px; }
+.side nav .nav-parent { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 0; background: none; color: #e9dff3; text-align: left; padding: 8px 12px; border-radius: 8px; }
+.side nav .nav-parent:hover { background: rgba(255,255,255,.1); }
+.side nav .nav-parent.has-on { background: rgba(245,123,11,.28); color: #fff; font-weight: 700; }
+.nav-parent .caret { font-size: 12px; opacity: .8; }
+.side nav .nav-sub a { padding-left: 28px; font-size: 14px; }
+@media (max-width: 860px) { .nav-group, .nav-sub { flex-direction: row; flex-wrap: wrap; } .side nav .nav-parent { width: auto; gap: 6px; } .side nav .nav-sub a { padding-left: 12px; } }

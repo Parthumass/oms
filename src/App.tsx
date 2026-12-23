@@ -32,6 +32,7 @@ import Calendar from './pages/Calendar'
 import TimeOff, { useTimeOffToNote } from './pages/TimeOff'
 import Teams from './pages/Teams'
 
+const MAPPINGS = '#mappings'
 const ROLE_LABEL: Record<string, string> = {
   admin: 'Admin', board: 'Board', centre_lead: 'Centre Lead', volunteer: 'Volunteer', partner: 'Partner',
 }
@@ -43,6 +44,8 @@ export default function App() {
   const [mailPrefs, setMailPrefs] = useState(false)
   const [viewing, setViewing] = useState(false)
   const [myAgreement, setMyAgreement] = useState(false)
+  // the Mappings menu: null = open only while one of its pages is showing
+  const [mapOpen, setMapOpen] = useState<boolean | null>(null)
   const updates = useUnreadUpdates(!!a.profile?.role && a.profile.active && !a.isPartner, a.profile?.id)
   const toNote = useTimeOffToNote(!!a.profile?.role && a.profile.active && a.canManage, a.profile?.id)
   const openTasks = useMyOpenTasks(!!a.profile?.role && a.profile.active && !a.isPartner, a.profile?.id)
@@ -77,13 +80,12 @@ export default function App() {
     ['/calendar', 'Calendar', !a.isPartner],
     ['/students', 'Students', a.canManage],
     ['/volunteers', 'Volunteers', a.canManage],
-    ['/classes', 'Classes', a.canManage],
+    [MAPPINGS, 'Mappings', true],
     ['/tasks', openTasks ? `Tasks (${openTasks})` : 'Tasks', !a.isPartner],
     ['/time-off', toNote ? `Time off (${toNote})` : 'Time off', !a.isPartner],
     ['/attendance', 'Attendance', true],
     ['/assessments', 'Assessments', true],
     ['/holistic', 'Holistic assessment', SHOW_HOLISTIC && !a.isPartner],
-    ['/training', 'Trainings / Meetings', !a.isPartner],
     ['/my-training', 'My trainings / meetings', a.alsoVolunteer],
     ['/events', 'Events', !a.isPartner],
     ['/other-time', 'Other volunteer time', !a.isPartner],
@@ -93,6 +95,11 @@ export default function App() {
     ['/teams', 'Teams', a.isStaff],
     ['/users', 'Logins', a.isStaff],
   ]
+  // Mappings opens a sub menu. With only one page in it for this person, that page is shown as a plain link.
+  const mappings = ([['/classes', 'Classes', a.canManage], ['/training', 'Trainings / Meetings', !a.isPartner]] as [string, string, boolean][]).filter(n => n[2])
+  const inMappings = mappings.some(m => where.pathname === m[0])
+  const showMap = mapOpen ?? inMappings
+  const link = (to: string, label: string) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'on' : '')}>{label}</NavLink>
   const centre = a.lookups.centres.find(c => c.id === a.profile?.centre_id)
   const partner = a.lookups.partners.find(x => x.id === a.profile?.partner_id)
 
@@ -102,9 +109,16 @@ export default function App() {
       <aside className="side">
         <div className="brand"><img src={LOGO} alt="" /><span>Pratyagra<small>Operations Portal</small></span></div>
         <nav>
-          {nav.filter(n => n[2]).map(([to, label]) => (
-            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'on' : '')}>{label}</NavLink>
-          ))}
+          {nav.filter(n => n[2]).map(([to, label]) => to !== MAPPINGS ? link(to, label)
+            : mappings.length < 2 ? mappings.map(m => link(m[0], m[1]))
+            : (
+              <div key={to} className="nav-group">
+                <button type="button" className={'nav-parent' + (inMappings && !showMap ? ' has-on' : '')} aria-expanded={showMap} onClick={() => setMapOpen(!showMap)}>
+                  {label}<span className="caret" aria-hidden="true">{showMap ? '▾' : '▸'}</span>
+                </button>
+                {showMap && <div className="nav-sub">{mappings.map(m => link(m[0], m[1]))}</div>}
+              </div>
+            ))}
         </nav>
         <div className="who">
           <b>{a.profile?.full_name || loginName(a.profile?.email)}</b>
