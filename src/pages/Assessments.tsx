@@ -251,7 +251,16 @@ function ReportCards({ classes, allClasses, classId, setClassId, students, centr
 }
 
 function CardsModal({ cards, centreName, onClose }: { cards: Card[]; centreName: (id?: string | null) => string | undefined; onClose: () => void }) {
-  const sheets = useMemo(() => cards.map(c => <ReportCard key={c.student.id} card={c} centre={centreName(c.student.centre_id)} />), [cards, centreName])
+  // who signs: the centre lead of each student's centre, the CPO and the CEO
+  const [signers, setSigners] = useState<Record<string, Signers>>({})
+  const centreIds = [...new Set(cards.map(c => c.student.centre_id as string).filter(Boolean))].sort().join()
+  useEffect(() => {
+    let off = false
+    Promise.all(centreIds.split(',').filter(Boolean).map(async id => [id, (await supabase.rpc('report_card_signers', { p_centre: id })).data ?? {}] as const))
+      .then(list => { if (!off) setSigners(Object.fromEntries(list)) })
+    return () => { off = true }
+  }, [centreIds])
+  const sheets = useMemo(() => cards.map(c => <ReportCard key={c.student.id} card={c} centre={centreName(c.student.centre_id)} signers={signers[c.student.centre_id]} />), [cards, centreName, signers])
   return (
     <Modal title={cards.length === 1 ? `Report card: ${cards[0].student.full_name}` : `Report cards (${cards.length})`} onClose={onClose} wide>
       <div className="actions no-top"><span className="muted">In the print window, choose "Save as PDF" to keep a file.</span><span className="grow" />
@@ -262,7 +271,16 @@ function CardsModal({ cards, centreName, onClose }: { cards: Card[]; centreName:
   )
 }
 
-function ReportCard({ card, centre }: { card: Card; centre?: string }) {
+type Signers = { lead?: string[]; cpo?: string[]; ceo?: string[] }
+
+function ReportCard({ card, centre, signers }: { card: Card; centre?: string; signers?: Signers }) {
+  // each signer: the name written as a signature, then the line, the printed name and the role
+  const sign = (role: string, names?: string[]) => (
+    <div className="rc-sign">
+      <div className="rc-sig">{names?.length ? names.map(n => <span key={n}><small>Signed by</small><i>{n}</i></span>) : '\u00a0'}</div>
+      <b>{names?.length ? names.join(' / ') : '\u00a0'}</b>{role}
+    </div>
+  )
   const s = card.student
   return (
     <article className="report-card">
@@ -296,7 +314,7 @@ function ReportCard({ card, centre }: { card: Card; centre?: string }) {
         </section>
       ))}
       {card.outOf > 0 && <p className="overall">Overall: <b>{num(card.got)} / {num(card.outOf)}</b> ({pct((card.got / card.outOf) * 100)})</p>}
-      <footer><span>Class teacher</span><span>Centre lead</span><span>Parent or guardian</span></footer>
+      <footer>{sign('Centre Lead', signers?.lead)}{sign('Chief Program Officer', signers?.cpo)}{sign('Chief Executive Officer', signers?.ceo)}</footer>
     </article>
   )
 }

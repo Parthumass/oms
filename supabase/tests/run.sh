@@ -832,4 +832,10 @@ t "a declined request changes nothing" 4 "select request_class_change($CA, $D3 +
 t "(lead declines)" 2 "select decide_class_change((select id from class_change_requests where status = 'Waiting'), false, 'No cover that day')" "Declined"
 tsu "(class still on)" "select app.class_off($CA, $D3 + 1)" "f"
 tsu "change request tidy" "delete from class_change_requests; delete from class_cancellations where class_id = $CA; delete from schedule_requests where class_id = $CA and start_date = $D3; delete from sessions where class_id = $CA and session_date = $D3; select 1" "1"
+# ---- report card signers: centre lead, CPO, CEO ----
+tsu "signers setup" "update profiles set title = 'CPO', full_name = 'Chief P' where id = '00000000-0000-0000-0000-00000000000a'; update profiles set title = ' ceo ', full_name = 'Chief E' where id = '00000000-0000-0000-0000-000000000001'; update profiles set full_name = 'Lead B' where id = '00000000-0000-0000-0000-000000000002'; select 1" "1"
+t "a teacher gets the three names for a centre" 4 "select report_card_signers('00000000-0000-0000-0000-0000000000b1') = jsonb_build_object('ceo', jsonb_build_array('Chief E'), 'cpo', jsonb_build_array('Chief P'), 'lead', jsonb_build_array('Lead B'))" "t"
+t "another centre has another lead" 4 "select report_card_signers('00000000-0000-0000-0000-0000000000b2') -> 'lead' ? 'Lead B'" "f"
+t "no role gets nothing" 9 "select report_card_signers('00000000-0000-0000-0000-0000000000b1')::text" "{}"
+tsu "signers tidy" "update profiles set title = null where title in ('CPO', ' ceo '); select 1" "1"
 echo "passed=$pass failed=$fail"
