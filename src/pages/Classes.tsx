@@ -23,7 +23,7 @@ export default function Classes() {
   const [showRooms, setShowRooms] = useState(false)
   const rooms = useRooms()
   useEffect(() => {
-    supabase.from('students').select('id, code, full_name, centre_id, standard').eq('status', 'Active').order('full_name').limit(5000)
+    supabase.from('students').select('id, code, full_name, centre_id, standard, section').eq('status', 'Active').order('full_name').limit(5000)
       .then(({ data }) => setStudents(data ?? []))
   }, [])
   const [all, setAll] = useState<any[]>([])
@@ -83,8 +83,8 @@ export default function Classes() {
         </>)} />
       {roster && (
         <LinkPicker title={`Students in ${roster.name}`} table="class_students" parentKey="class_id" parentId={roster.id} childKey="student_id"
-          canEdit note="Tick the students who attend this class. Changes save straight away."
-          options={students.filter(s => s.centre_id === roster.centre_id).map(s => ({ value: s.id, label: s.full_name, sub: [s.code, s.standard && `Std ${s.standard}`].filter(Boolean).join(' · ') }))}
+          canEdit note="Tick the students who attend this class. Changes save straight away. To add a whole class at once, search for it (for example Class 6A) and use Tick all shown."
+          options={students.filter(s => s.centre_id === roster.centre_id).map(s => ({ value: s.id, label: s.full_name, sub: [s.code, s.standard && `Class ${s.standard}${s.section ?? ''}`].filter(Boolean).join(' · ') }))}
           onClose={() => { setRoster(null); setTick(t => t + 1) }} />
       )}
       {teachers && (

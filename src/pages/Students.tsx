@@ -27,7 +27,8 @@ export default function Students() {
     { key: 'code', label: 'Code', form: false },
     { key: 'full_name', label: 'Name', required: true },
     { key: 'centre_id', label: 'Centre', type: 'select', options: a.isLead ? o.centres : o.allCentres, required: true, locked: a.isLead },
-    { key: 'standard', label: 'Class / standard' },
+    { key: 'standard', label: 'Class', help: 'The class or standard only, for example 6.' },
+    { key: 'section', label: 'Section', help: 'For example A. Leave empty if the class has no sections.' },
     { key: 'gender', label: 'Gender', type: 'select', options: GENDERS },
     { key: 'status', label: 'Status', type: 'select', options: STATUS, required: true },
     { key: 'verified', label: 'Verified', type: 'bool' },
@@ -37,9 +38,10 @@ export default function Students() {
   ]
   return (
     <>
-      <Crud title="Students" table="students" byCentre fields={fields} order={{ col: 'full_name' }}
+      <Crud title="Students" table="students" byCentre filters={[{ key: 'standard', label: 'Class' }, { key: 'section', label: 'Section' }]} fields={fields} order={{ col: 'full_name' }}
         canAdd canEdit canDelete={a.isAdmin}
         defaults={{ status: 'Active', centre_id: o.myCentre, verified: false }}
+        clean={v => ({ ...v, standard: v.standard?.trim() || null, section: v.section?.trim().toUpperCase() || null })}
         hint="Volunteers and partners see only the name, code and class of their own students. Family details stay with centre leads and the admin team."
         actions={r => <button className="link" onClick={() => setContact(r)}>Family details</button>} />
       {contact && <ContactForm student={contact} onClose={() => setContact(null)} />}

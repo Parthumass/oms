@@ -129,6 +129,19 @@ export function LinkPicker(p: {
       : await supabase.from(p.table).insert({ [p.parentKey]: p.parentId, [p.childKey]: id } as any)
     if (res.error) { setErr(friendly(res.error)); setPicked(picked) }
   }
+  const [busy, setBusy] = useState(false)
+  // everything shown at once: one insert (or delete) for the lot
+  const setAll = async (on: boolean) => {
+    const ids = shown.map(o => o.value).filter(id => picked.has(id) !== on)
+    if (!ids.length) return
+    setErr(''); setBusy(true)
+    const res = on
+      ? await supabase.from(p.table).insert(ids.map(id => ({ [p.parentKey]: p.parentId, [p.childKey]: id })) as any)
+      : await supabase.from(p.table).delete().eq(p.parentKey, p.parentId).in(p.childKey, ids)
+    setBusy(false)
+    if (res.error) return setErr(friendly(res.error))
+    const next = new Set(picked); for (const id of ids) { if (on) next.add(id); else next.delete(id) } setPicked(next)
+  }
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase()
     const list = s ? p.options.filter(o => (o.label + ' ' + (o.sub ?? '')).toLowerCase().includes(s)) : p.options
@@ -142,6 +155,9 @@ export function LinkPicker(p: {
       <div className="row">
         <input placeholder="Search" value={q} onChange={e => setQ(e.target.value)} />
         <span className="muted">{picked.size} selected</span>
+        {p.canEdit && !loading && shown.length > 1 && (() => { const all = shown.every(o => picked.has(o.value)); return (
+          <button type="button" className="link" disabled={busy} onClick={() => setAll(!all)}>{busy ? 'Saving…' : all ? `Untick all ${shown.length} shown` : `Tick all ${shown.length} shown`}</button>
+        ) })()}
       </div>
       {err && <p className="error">{err}</p>}
       <div className="ticklist">

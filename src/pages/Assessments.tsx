@@ -30,7 +30,7 @@ export default function Assessments() {
     if (!classId) return
     const [as, st] = await Promise.all([
       supabase.from('assessments').select('*, assessment_scores(student_id, marks, pct, remarks)').eq('class_id', classId).order('assess_date', { ascending: false }),
-      supabase.from('class_students').select('students(id, code, full_name, standard, centre_id)').eq('class_id', classId),
+      supabase.from('class_students').select('students(id, code, full_name, standard, section, centre_id)').eq('class_id', classId),
     ])
     setErr(as.error ? friendly(as.error) : '')
     setRows(as.data ?? [])
@@ -273,7 +273,7 @@ function ReportCard({ card, centre }: { card: Card; centre?: string }) {
       <dl>
         <div><dt>Student</dt><dd>{s.full_name}</dd></div>
         <div><dt>ID</dt><dd>{s.code}</dd></div>
-        {s.standard && <div><dt>Standard</dt><dd>{s.standard}</dd></div>}
+        {s.standard && <div><dt>Class</dt><dd>{s.standard}{s.section ? ` ${s.section}` : ''}</dd></div>}
         {centre && <div><dt>Centre</dt><dd>{centre}</dd></div>}
         <div><dt>Date</dt><dd>{fmtDate(today())}</dd></div>
       </dl>

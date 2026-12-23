@@ -360,3 +360,6 @@ tr.detail-row td { background: var(--bg); }
 .res-give-head, .res-give-foot { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .res-give-head b { margin-right: auto; } .res-give-foot { margin-top: 10px; } .res-give-foot input { flex: 1; min-width: 160px; }
 .res-give .ticklist { background: #fff; margin-top: 8px; }
+/* click a column heading to sort */
+.th-sort { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+.th-sort:hover { color: var(--purple); }

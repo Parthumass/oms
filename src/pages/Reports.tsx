@@ -31,7 +31,7 @@ function AttendanceReport() {
     Promise.all([
       supabase.from('attendance_summary').select('*').limit(20000),
       supabase.from('classes').select('id, name, centre_id, program_id').order('name').limit(2000),
-      supabase.from('students').select('id, code, full_name, standard').limit(5000),
+      supabase.from('students').select('id, code, full_name, standard, section').limit(5000),
     ]).then(([s, c, st]) => { setRows(s.data ?? []); setClasses(c.data ?? []); setStudents(st.data ?? []) })
   }, [])
   const cById = useMemo(() => by(classes, c => c.id), [classes])
@@ -52,8 +52,8 @@ function AttendanceReport() {
           <select value={cls} onChange={e => setCls(e.target.value)} aria-label="Class"><option value="">All classes</option>{classes.filter(c => !centre || c.centre_id === centre).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
           <label className="check"><input type="checkbox" checked={low} onChange={e => setLow(e.target.checked)} /> Below 75% only</label>
         </div>
-        <button onClick={() => downloadCsv('attendance-report', ['Student', 'Code', 'Std', 'Class', 'Program', 'Classes marked', 'Present', '%'],
-          shown.map(r => [sById[r.student_id].full_name, sById[r.student_id].code, sById[r.student_id].standard, cById[r.class_id].name, prog(cById[r.class_id].program_id), r.marked, r.present, r.pct]))}>Export</button>
+        <button onClick={() => downloadCsv('attendance-report', ['Student', 'Code', 'Std', 'Section', 'Class', 'Program', 'Classes marked', 'Present', '%'],
+          shown.map(r => [sById[r.student_id].full_name, sById[r.student_id].code, sById[r.student_id].standard, sById[r.student_id].section, cById[r.class_id].name, prog(cById[r.class_id].program_id), r.marked, r.present, r.pct]))}>Export</button>
       </div>
       <div className="table-wrap"><table>
         <thead><tr><th>Student</th><th>Class</th><th>Program</th><th className="num">Marked</th><th className="num">Present</th><th className="num">Attendance</th></tr></thead>
