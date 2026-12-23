@@ -266,29 +266,49 @@ function ResourceForm({ row, subjects, onClose, onSaved }: { row: any; subjects:
 function AccessModal({ resource, requests, onClose, onChanged }: { resource: any; requests: any[]; onClose: () => void; onChanged: () => void }) {
   const [err, setErr] = useState('')
   const [people, setPeople] = useState<any[]>([])
-  const [person, setPerson] = useState('')
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [q, setQ] = useState('')
   const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
   useEffect(() => { supabase.rpc('resource_people').then(({ data }) => setPeople((data ?? []) as any[])) }, [])
   const run = async (call: PromiseLike<{ error: any }>) => { setErr(''); const { error } = await call; if (error) setErr(friendly(error)); else onChanged() }
   const pill = (s: string) => (s === 'Approved' ? 'good' : s === 'Waiting' ? 'info' : 'warn')
   const has = new Set(requests.filter(r => r.status === 'Approved').map(r => r.requested_by))
+  const term = q.trim().toLowerCase()
+  const choices = people.filter(x => !has.has(x.id)).filter(x => !term || `${x.name} ${x.code ?? ''}`.toLowerCase().includes(term))
+  const toggle = (id: string) => setPicked(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const allShown = choices.length > 0 && choices.every(x => picked.has(x.id))
+  const toggleAll = () => setPicked(s => { const n = new Set(s); for (const x of choices) { if (allShown) n.delete(x.id); else n.add(x.id) } return n })
+  // one call per person; anyone who fails stays ticked so it can be tried again
   const give = async (e: React.FormEvent) => {
-    e.preventDefault(); if (!person) return
-    setErr('')
-    const { error } = await supabase.rpc('give_resource', { p_resource: resource.id, p_person: person, p_note: note || null })
-    if (error) return setErr(friendly(error))
-    setPerson(''); setNote(''); onChanged()
+    e.preventDefault(); if (!picked.size) return
+    setErr(''); setBusy(true)
+    const left = new Set(picked); let bad = ''
+    for (const id of picked) {
+      const { error } = await supabase.rpc('give_resource', { p_resource: resource.id, p_person: id, p_note: note || null })
+      if (error) bad = `${people.find(x => x.id === id)?.name ?? 'Someone'}: ${friendly(error)}`; else left.delete(id)
+    }
+    setBusy(false); setPicked(left); if (!left.size) { setNote(''); setQ('') }
+    if (bad) setErr(bad)
+    onChanged()
   }
   return (
     <Modal title={`Access: ${resource.title}`} onClose={onClose} wide>
       <form className="res-give" onSubmit={give}>
-        <div className="field grow"><label htmlFor="give_person">Give access without a request</label>
-          <select id="give_person" value={person} onChange={e => setPerson(e.target.value)}>
-            <option value="">Choose a person…</option>
-            {people.filter(x => !has.has(x.id)).map(x => <option key={x.id} value={x.id}>{x.name}{x.code ? ` (${x.code})` : ''}</option>)}
-          </select></div>
-        <div className="field grow"><label htmlFor="give_note">Note (optional)</label><input id="give_note" value={note} onChange={e => setNote(e.target.value)} /></div>
-        <button className="primary" disabled={!person}>Give access</button>
+        <div className="res-give-head">
+          <b>Give access without a request</b>
+          <input className="search" placeholder="Search by name or ID" aria-label="Search people" value={q} onChange={e => setQ(e.target.value)} />
+          <button type="button" className="link" onClick={toggleAll} disabled={choices.length === 0}>{allShown ? 'Untick all shown' : 'Tick all shown'}</button>
+        </div>
+        <div className="ticklist short" role="group" aria-label="People to give access to">
+          {choices.length === 0 ? <p className="muted">{people.length ? (term ? 'No one matches.' : 'Everyone already has access.') : 'No one with a login yet.'}</p> : choices.map(x => (
+            <label key={x.id} className="tick"><input type="checkbox" checked={picked.has(x.id)} onChange={() => toggle(x.id)} /><span>{x.name}</span><small>{x.code}</small></label>
+          ))}
+        </div>
+        <div className="res-give-foot">
+          <input placeholder="Note (optional)" aria-label="Note" value={note} onChange={e => setNote(e.target.value)} />
+          <button className="primary" disabled={!picked.size || busy}>{busy ? 'Giving…' : picked.size > 1 ? `Give access to ${picked.size} people` : 'Give access'}</button>
+        </div>
       </form>
       {err && <p className="error">{err}</p>}
       {requests.length === 0 ? <p className="muted">Nobody has this resource or has asked for it yet.</p> : (

@@ -356,5 +356,7 @@ tr.detail-row td { background: var(--bg); }
 .res-manage { display: flex; gap: 10px; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; font-size: 13px; }
 .res-reason { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 200px; }
 .title-row button.on { background: var(--purple-l); }
-.res-give { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; background: #fcfbfd; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
-.res-give .field { min-width: 180px; } .res-give select, .res-give input { width: 100%; }
+.res-give { background: #fcfbfd; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+.res-give-head, .res-give-foot { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.res-give-head b { margin-right: auto; } .res-give-foot { margin-top: 10px; } .res-give-foot input { flex: 1; min-width: 160px; }
+.res-give .ticklist { background: #fff; margin-top: 8px; }

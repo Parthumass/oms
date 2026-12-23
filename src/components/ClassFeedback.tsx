@@ -18,12 +18,23 @@ export default function ClassFeedback({ onChanged }: { onChanged?: () => void })
   const a = useAuth()
   const me = a.profile!.id
   const myVol = a.profile!.volunteer_id
+  // teachers of a subject I lead (curriculum teams), and whether I lead any subject at all
+  const [led, setLed] = useState<any[]>([])
+  const [leads, setLeads] = useState(false)
+  useEffect(() => {
+    if (a.isStaff) return
+    supabase.rpc('subject_lead_volunteers').then(({ data }) => setLed((data ?? []) as any[]))
+    supabase.rpc('my_resource_subjects').then(({ data }) => setLeads(((data ?? []) as any[]).length > 0))
+  }, [a.isStaff])
+  const canSetUp = a.canManage || leads
   const views = [
-    ...(a.canManage ? ['Everything I manage'] : []),
+    ...(canSetUp ? ['Everything I manage'] : []),
     'For me to give',
     ...(myVol ? ['About my classes'] : []),
   ]
   const [view, setView] = useState(views[0])
+  // the lead check arrives after the first draw: move a new lead to their main view once
+  useEffect(() => { if (leads && !a.canManage) setView('Everything I manage') }, [leads, a.canManage])
   const [round, setRound] = useState('')
   const [rows, setRows] = useState<any[]>([])
   const [open, setOpen] = useState<any | null>(null)
@@ -53,15 +64,15 @@ export default function ClassFeedback({ onChanged }: { onChanged?: () => void })
           <div className="row">
             {views.length > 1 && <select aria-label="Show" value={view} onChange={e => setView(e.target.value)}>{views.map(v => <option key={v}>{v}</option>)}</select>}
             <select aria-label="Round" value={round} onChange={e => setRound(e.target.value)}><option value="">All rounds</option>{ROUNDS.map(r => <option key={r}>{r}</option>)}</select>
-            {a.canManage && <button onClick={exportRows}>Export</button>}
+            {canSetUp && <button onClick={exportRows}>Export</button>}
             {a.isStaff && <button onClick={() => setEditingForm(true)}>Edit the form</button>}
-            {a.canManage && <button className="primary" onClick={() => setCreating(true)}>New class feedback</button>}
+            {canSetUp && <button className="primary" onClick={() => setCreating(true)}>New class feedback</button>}
           </div>
         </div>
         <p className="muted hint">{view === 'For me to give'
           ? 'Classes you have been asked to observe. Open one, fill in the form after watching the class, then hand it in.'
           : view === 'About my classes' ? 'Feedback on your classes that your centre lead or the board has shared with you.'
-          : 'Each volunteer\'s class is observed three times a year: Baseline, Midline and Endline. Do it yourself or ask another volunteer to observe. The volunteer sees the feedback only after you share it.'}</p>
+          : 'Each volunteer\'s class is observed three times a year: Baseline, Midline and Endline. Do it yourself or ask another volunteer to observe. The volunteer sees the feedback only after you share it.' + (leads && !a.canManage ? ' You can set this up for the teachers of the subject your team looks after.' : '')}</p>
         {err && <p className="error">{err}</p>}
         <div className="table-wrap"><table>
           <thead><tr><th>Volunteer</th><th>Round</th><th>Observer</th><th>Class</th><th>Due</th><th>Status</th><th className="num">Average</th><th /></tr></thead>
@@ -82,8 +93,8 @@ export default function ClassFeedback({ onChanged }: { onChanged?: () => void })
           </tbody>
         </table></div>
       </section>
-      {creating && <ObservationForm onClose={() => setCreating(false)} onSaved={() => { setCreating(false); load() }} />}
-      {open && <ObservationDetail row={open} all={rows} onClose={() => { setOpen(null); load() }} />}
+      {creating && <ObservationForm led={led} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); load() }} />}
+      {open && <ObservationDetail row={open} all={rows} led={led} onClose={() => { setOpen(null); load() }} />}
       {editingForm && <QuestionsEditor onClose={() => setEditingForm(false)} />}
     </>
   )
@@ -92,10 +103,12 @@ export default function ClassFeedback({ onChanged }: { onChanged?: () => void })
 function who(p: any) { return `${p.full_name}${p.code ? ` (${p.code})` : ''}` }
 
 /** Set up a new observation, or change one that has not been handed in yet. */
-function ObservationForm({ row, onClose, onSaved }: { row?: any; onClose: () => void; onSaved: () => void }) {
+function ObservationForm({ row, led = [], onClose, onSaved }: { row?: any; led?: any[]; onClose: () => void; onSaved: () => void }) {
   const a = useAuth()
   const me = a.profile!.id
-  const volunteers = a.lookups.volunteers.filter(v => v.status !== 'Inactive' && (a.isStaff || v.centre_id === a.profile?.centre_id) && v.id !== a.profile?.volunteer_id)
+  // centre leads and the board: their volunteers. Curriculum teams: the teachers of their subject.
+  const mine = a.canManage ? a.lookups.volunteers.filter(v => v.status !== 'Inactive' && (a.isStaff || v.centre_id === a.profile?.centre_id) && v.id !== a.profile?.volunteer_id) : []
+  const volunteers = [...mine, ...led.filter(x => !mine.some(v => v.id === x.id))].sort((x, y) => x.full_name.localeCompare(y.full_name))
   const [v, setV] = useState<any>(row
     ? { volunteer_id: row.volunteer_id, round: row.round, cycle: row.cycle, observer: row.observer, class_name: row.class_name ?? '', due_date: row.due_date ?? '', note: row.note ?? '' }
     : { volunteer_id: '', round: 'Baseline', cycle: String(new Date().getFullYear()), observer: me, class_name: '', due_date: '', note: '' })
@@ -114,7 +127,7 @@ function ObservationForm({ row, onClose, onSaved }: { row?: any; onClose: () => 
     Promise.all([
       supabase.from('classes').select('name').eq('volunteer_id', v.volunteer_id),
       supabase.from('class_teachers').select('classes(name)').eq('volunteer_id', v.volunteer_id),
-    ]).then(([c, t]) => setClasses([...new Set([...(c.data ?? []).map((x: any) => x.name), ...(t.data ?? []).map((x: any) => x.classes?.name)].filter(Boolean))].sort()))
+    ]).then(([c, t]) => setClasses([...new Set([...(c.data ?? []).map((x: any) => x.name), ...(t.data ?? []).map((x: any) => x.classes?.name), ...(led.find(x => x.id === v.volunteer_id)?.classes ?? [])].filter(Boolean))].sort()))
   }, [v.volunteer_id])
 
   const term = q.trim().toLowerCase()
@@ -144,7 +157,7 @@ function ObservationForm({ row, onClose, onSaved }: { row?: any; onClose: () => 
                 <option value="">Select a volunteer…</option>
                 {volunteers.map(x => <option key={x.id} value={x.id}>{x.full_name}{x.code ? ` (${x.code})` : ''}</option>)}</select>
             )}
-            <small>{a.isStaff ? 'Any volunteer.' : 'Volunteers of your centre.'}</small></div>
+            <small>{a.isStaff ? 'Any volunteer.' : a.canManage ? (led.length ? 'Volunteers of your centre, and teachers of the subject your team looks after.' : 'Volunteers of your centre.') : 'Teachers of the subject your team looks after: anyone who teaches an active class with that Subject.'}</small></div>
           <div className="field"><label htmlFor="cf_round">Round</label>
             <select id="cf_round" value={v.round} onChange={e => set('round', e.target.value)}>{ROUNDS.map(r => <option key={r}>{r}</option>)}</select></div>
           <div className="field"><label htmlFor="cf_cycle">Year</label><input id="cf_cycle" required maxLength={12} value={v.cycle} onChange={e => set('cycle', e.target.value)} /></div>
@@ -179,7 +192,7 @@ function ObservationForm({ row, onClose, onSaved }: { row?: any; onClose: () => 
   )
 }
 
-function ObservationDetail({ row: initial, all, onClose }: { row: any; all: any[]; onClose: () => void }) {
+function ObservationDetail({ row: initial, all, led = [], onClose }: { row: any; all: any[]; led?: any[]; onClose: () => void }) {
   const a = useAuth()
   const me = a.profile!.id
   const [o, setO] = useState<any>(initial)
@@ -193,7 +206,7 @@ function ObservationDetail({ row: initial, all, onClose }: { row: any; all: any[
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const centre = a.lookups.volunteers.find(v => v.id === o.volunteer_id)?.centre_id
-  const manage = a.isStaff || (a.isLead && !!centre && centre === a.profile?.centre_id)
+  const manage = a.isStaff || (a.isLead && !!centre && centre === a.profile?.centre_id) || led.some(x => x.id === o.volunteer_id)
   const filling = o.observer === me && o.status === 'To do'
 
   const load = useCallback(async () => {
@@ -242,7 +255,7 @@ function ObservationDetail({ row: initial, all, onClose }: { row: any; all: any[
   const history = all.filter(r => r.volunteer_id === o.volunteer_id && r.status !== 'To do' && r.average != null)
     .sort((x, y) => (x.cycle + ROUNDS.indexOf(x.round)).localeCompare(y.cycle + ROUNDS.indexOf(y.round)) || x.created_at.localeCompare(y.created_at))
 
-  if (editing) return <ObservationForm row={o} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); load() }} />
+  if (editing) return <ObservationForm row={o} led={led} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); load() }} />
   return (
     <Modal title={`Class feedback: ${o.volunteer_name ?? ''}`} onClose={onClose} wide>
       <p className="task-meta">

@@ -26,11 +26,17 @@ export default function Classes() {
     supabase.from('students').select('id, code, full_name, centre_id, standard').eq('status', 'Active').order('full_name').limit(5000)
       .then(({ data }) => setStudents(data ?? []))
   }, [])
+  const [all, setAll] = useState<any[]>([])
+  const [subjects, setSubjects] = useState<string[]>([])
+  useEffect(() => { supabase.from('resource_subjects').select('name').eq('active', true).order('sort').then(({ data }) => setSubjects((data ?? []).map((x: any) => x.name))) }, [])
+  // the listed subjects, plus any older subject a class already has, so nothing is lost on Edit
+  const subjectNames = [...subjects, ...[...new Set(all.map(c => (c.subject ?? '').trim()).filter(Boolean))].filter(x => !subjects.some(n => n.toLowerCase() === x.toLowerCase())).sort()]
   const fields: Field[] = [
     { key: 'name', label: 'Class name', required: true },
     { key: 'centre_id', label: 'Centre', type: 'select', options: a.isLead ? o.centres : o.allCentres, required: true, locked: a.isLead },
     { key: 'program_id', label: 'Program', type: 'select', options: o.programs, required: true },
-    { key: 'subject', label: 'Subject' },
+    { key: 'subject', label: 'Subject', type: 'select', options: subjectNames,
+      help: 'The subjects from the Resources page. The curriculum team of that subject can set up class feedback for this class\'s teachers.' },
     { key: 'volunteer_id', label: 'Volunteer', type: 'select', options: o.allVolunteers,
       help: 'The main teacher of the class. Use Teachers in the list to add more teachers to the same class.' },
     { key: '_t', label: 'Other teachers', form: false, list: r => r.class_teachers?.[0]?.count || '' },
@@ -50,8 +56,7 @@ export default function Classes() {
     { key: 'active', label: 'Active', type: 'bool' },
     { key: '_n', label: 'Students', form: false, list: r => r.class_students?.[0]?.count ?? 0 },
   ]
-  const [all, setAll] = useState<any[]>([])
-  useEffect(() => { supabase.from('classes').select('id, name, active, centre_id, start_time, duration_min, room_id, own_room, meeting_link').order('name').limit(2000).then(({ data }) => setAll(data ?? [])) }, [tick])
+  useEffect(() => { supabase.from('classes').select('id, name, active, centre_id, subject, start_time, duration_min, room_id, own_room, meeting_link').order('name').limit(2000).then(({ data }) => setAll(data ?? [])) }, [tick])
   return (
     <>
       <h1>Classes</h1>
