@@ -25,6 +25,8 @@ type Props = {
   clean?: (values: any) => any
   /** Dropdowns above the list, one per field, each offering the values found in the rows (for example Class and Section). */
   filters?: { key: string; label: string }[]
+  /** The order of the list until a column heading is clicked. */
+  defaultSort?: (a: any, b: any) => number
   /** Rows have a centre_id: offer a centre dropdown above the list. */
   byCentre?: boolean
   /** Turn a saved row into form values (the opposite of clean). */
@@ -73,6 +75,7 @@ export default function Crud(p: Props) {
     if (s) list = list.filter(r => listFields.some(f => plain(f, r).toLowerCase().includes(s)))
     const sf = sort && listFields.find(f => f.key === sort.key)
     if (sf) list = [...list].sort((x, y) => { const a = plain(sf, x), b = plain(sf, y); return (!a && b ? 1 : a && !b ? -1 : natural(a, b)) * (sort!.asc || !a || !b ? 1 : -1) })
+    else if (p.defaultSort) list = [...list].sort(p.defaultSort)
     return list
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inCentre, q, picks, filterOptions, sort])

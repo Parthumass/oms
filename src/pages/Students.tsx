@@ -19,6 +19,12 @@ const CONTACT: Field[] = [
   { key: 'notes', label: 'Notes', type: 'textarea' },
 ]
 
+// Class first (6, then 7, then 8; no class last), then names A to Z within the class.
+const byClassThenName = (x: any, y: any) => {
+  const a = String(x.standard ?? '').trim(), b = String(y.standard ?? '').trim()
+  return (!a && b ? 1 : a && !b ? -1 : a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })) || String(x.full_name).localeCompare(String(y.full_name))
+}
+
 export default function Students() {
   const a = useAuth()
   const o = useOptions()
@@ -38,7 +44,7 @@ export default function Students() {
   ]
   return (
     <>
-      <Crud title="Students" table="students" byCentre filters={[{ key: 'standard', label: 'Class' }, { key: 'section', label: 'Section' }]} fields={fields} order={{ col: 'full_name' }}
+      <Crud title="Students" table="students" byCentre defaultSort={byClassThenName} filters={[{ key: 'standard', label: 'Class' }, { key: 'section', label: 'Section' }]} fields={fields} order={{ col: 'full_name' }}
         canAdd canEdit canDelete={a.isAdmin}
         defaults={{ status: 'Active', centre_id: o.myCentre, verified: false }}
         clean={v => ({ ...v, standard: v.standard?.trim() || null, section: v.section?.trim().toUpperCase() || null })}
