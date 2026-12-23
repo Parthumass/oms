@@ -28,6 +28,9 @@ export default function Resources() {
   const me = a.profile?.id
   const [subjects, setSubjects] = useState<any[]>([])
   const [resources, setResources] = useState<any[]>([])
+  const [folders, setFolders] = useState<any[]>([])
+  const [folder, setFolder] = useState('')          // the folder that is open; '' is the top of the subject
+  const [folderForm, setFolderForm] = useState<any | null>(null)
   const [links, setLinks] = useState<Record<string, any>>({})
   const [requests, setRequests] = useState<any[]>([])
   const [mine, setMine] = useState<Set<string>>(new Set())
@@ -43,16 +46,18 @@ export default function Resources() {
   const [notes, setNotes] = useState<Record<string, string>>({})
 
   const load = useCallback(async () => {
-    const [s, r, l, rq, m] = await Promise.all([
+    const [s, f, r, l, rq, m] = await Promise.all([
       supabase.from('resource_subjects').select('*').order('sort').order('name'),
+      supabase.from('resource_folders').select('*').limit(5000),
       supabase.from('resources').select('*').order('title').limit(5000),
       supabase.from('resource_links').select('*').limit(5000),
       supabase.from('resource_requests').select('*').order('created_at', { ascending: false }).limit(5000),
       supabase.rpc('my_resource_subjects'),
     ])
-    const bad = s.error ?? r.error ?? l.error ?? rq.error
+    const bad = s.error ?? f.error ?? r.error ?? l.error ?? rq.error
     setErr(bad ? friendly(bad) : '')
     setSubjects(s.data ?? []); setResources(r.data ?? []); setRequests(rq.data ?? [])
+    setFolders([...(f.data ?? [])].sort((x: any, y: any) => x.name.localeCompare(y.name, undefined, { numeric: true, sensitivity: 'base' })))
     setLinks(Object.fromEntries((l.data ?? []).map((x: any) => [x.resource_id, x])))
     setMine(new Set(((m.data ?? []) as any[]).map(x => (typeof x === 'string' ? x : x.my_resource_subjects))))
     setLoading(false)
@@ -66,6 +71,21 @@ export default function Resources() {
   const subjectName = (id: string) => subjects.find(s => s.id === id)?.name ?? ''
   const resById = useMemo(() => Object.fromEntries(resources.map(r => [r.id, r])), [resources])
 
+  // folders: the one that is open, the way down to it, and what is inside
+  const folderById = useMemo(() => Object.fromEntries(folders.map(f => [f.id, f])), [folders])
+  const here = folder && folderById[folder]?.subject_id === current?.id ? folderById[folder] : null
+  const pathOf = useCallback((id?: string | null) => {
+    const out: any[] = []; const seen = new Set<string>()
+    for (let f = id ? folderById[id] : null; f && !seen.has(f.id); f = f.parent_id ? folderById[f.parent_id] : null) { seen.add(f.id); out.unshift(f) }
+    return out
+  }, [folderById])
+  const isHidden = (id?: string | null) => pathOf(id).some(f => f.hidden)
+  const pathText = (id?: string | null) => pathOf(id).map(f => f.name).join(' / ')
+  const subFolders = folders.filter(f => f.subject_id === current?.id && (f.parent_id ?? '') === (here?.id ?? ''))
+  const below = (id: string) => { const ids = new Set([id]); let grew = true; while (grew) { grew = false; for (const f of folders) if (f.parent_id && ids.has(f.parent_id) && !ids.has(f.id)) { ids.add(f.id); grew = true } } return ids }
+  const countBelow = (id: string) => { const ids = below(id); return resources.filter(r => r.folder_id && ids.has(r.folder_id)).length }
+  const openSubject = (id: string) => { setSubject(id); setFolder('') }
+
   // my latest request for each resource
   const myReq = useMemo(() => {
     const m: Record<string, any> = {}
@@ -76,8 +96,11 @@ export default function Resources() {
   const approvedFor = (id: string) => requests.filter(r => r.resource_id === id && r.status === 'Approved')
   const toDecide = requests.filter(r => r.status === 'Waiting' && r.requested_by !== me && manages(resById[r.resource_id]?.subject_id))
 
+  // searching or filtering looks through the whole subject; otherwise only what is in the open folder
+  const searching = !!q.trim() || only !== 'all'
   const list = resources
     .filter(r => r.subject_id === current?.id)
+    .filter(r => searching || (r.folder_id ?? '') === (here?.id ?? ''))
     .filter(r => only === 'all' || (only === 'open') === canOpen(r))
     .filter(r => { const s = q.trim().toLowerCase(); return !s || [r.title, r.level, r.description].some(x => (x ?? '').toLowerCase().includes(s)) })
   const countIn = (id: string) => resources.filter(r => r.subject_id === id).length
@@ -106,7 +129,7 @@ export default function Resources() {
         {a.isStaff && <button className={setup ? 'on' : ''} aria-pressed={setup} onClick={() => setSetup(s => !s)}>{setup ? 'Done setting up' : 'Set up subjects'}</button>}
       </div>
       <div className="res-notice">
-        <b>Protected teaching material.</b> Everything here belongs to Pratyagra Education Foundation. Pick a subject, ask for the resource you need and say why.
+        <b>Protected teaching material.</b> Everything here belongs to Pratyagra Education Foundation. Pick a subject, open its folders, ask for the resource you need and say why.
         The curriculum team for that subject decides, and the Word and PDF copies open for you once it is approved. Please do not pass the links or files on to anyone else.
       </div>
       {err && <p className="error">{err}</p>}
@@ -139,9 +162,9 @@ export default function Resources() {
 
       {tabs.length === 0 ? <p className="card pad muted">No subjects yet.{a.isStaff ? ' Use Set up subjects to add the first one.' : ''}</p> : (<>
         {tabs.length <= 6
-          ? <Tabs tabs={tabs.map(s => s.name)} value={current?.name ?? ''} onChange={n => setSubject(tabs.find(s => s.name === n)?.id ?? '')} />
+          ? <Tabs tabs={tabs.map(s => s.name)} value={current?.name ?? ''} onChange={n => openSubject(tabs.find(s => s.name === n)?.id ?? '')} />
           : <div className="row page-actions"><label htmlFor="res_subject"><b>Subject</b></label>
-              <select id="res_subject" value={current?.id ?? ''} onChange={e => setSubject(e.target.value)}>{tabs.map(s => <option key={s.id} value={s.id}>{s.name} ({countIn(s.id)})</option>)}</select></div>}
+              <select id="res_subject" value={current?.id ?? ''} onChange={e => openSubject(e.target.value)}>{tabs.map(s => <option key={s.id} value={s.id}>{s.name} ({countIn(s.id)})</option>)}</select></div>}
         {current && (
           <section className="card">
             <div className="card-head wrap">
@@ -153,11 +176,34 @@ export default function Resources() {
                   <button className={only === 'locked' ? 'on' : ''} onClick={() => setOnly('locked')}>Locked</button>
                 </div>
                 <input className="search" placeholder="Search" value={q} onChange={e => setQ(e.target.value)} aria-label="Search resources" />
-                {iManage && <button className="primary" onClick={() => setEditing({ subject_id: current.id })}>Add resource</button>}
+                {iManage && <button onClick={() => setFolderForm({ subject_id: current.id, parent_id: here?.id ?? null, hidden: false })}>New folder</button>}
+                {iManage && <button className="primary" onClick={() => setEditing({ subject_id: current.id, folder_id: here?.id ?? null })}>Add resource</button>}
               </div>
             </div>
-            {iManage && <p className="muted hint">You look after {current.name}: you can add resources here and decide who may open them.{a.isStaff && !current.team_id ? ' No team has been chosen for this subject yet, so only the board and admin team can do this. Use Set up subjects.' : ''}</p>}
-            {list.length === 0 ? <p className="muted pad">{countIn(current.id) === 0 ? `No ${current.name} resources have been added yet.` : 'Nothing matches.'}</p> : (
+            <nav className="res-crumbs" aria-label="Folder">
+              {here ? <button className="link" onClick={() => setFolder('')}>{current.name}</button> : <b>{current.name}</b>}
+              {pathOf(here?.id).map((f, i, all) => (
+                <span key={f.id}><span className="sep" aria-hidden="true">›</span>{i === all.length - 1 ? <b>{f.name}</b> : <button className="link" onClick={() => setFolder(f.id)}>{f.name}</button>}</span>
+              ))}
+              {here && isHidden(here.id) && <span className="pill lock">Hidden folder</span>}
+              {here && iManage && <button className="link" onClick={() => setFolderForm(here)}>Folder settings</button>}
+            </nav>
+            {iManage && <p className="muted hint">You look after {current.name}: you can add folders and resources here and decide who may open them. A hidden folder is only seen by your team and by people you give one of its resources to.{a.isStaff && !current.team_id ? ' No team has been chosen for this subject yet, so only the board and admin team can do this. Use Set up subjects.' : ''}</p>}
+            {!searching && subFolders.length > 0 && (
+              <div className="res-folders">
+                {subFolders.map(f => { const n = countBelow(f.id); return (
+                  <div key={f.id} className={'res-folder' + (isHidden(f.id) ? ' hidden-folder' : '')}>
+                    <button className="res-folder-open" onClick={() => setFolder(f.id)}>
+                      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z" /></svg>
+                      <span className="res-folder-name">{f.name}</span>
+                      <small>{n === 1 ? '1 resource' : `${n} resources`}{f.hidden ? ' · Hidden' : ''}</small>
+                    </button>
+                    {iManage && <button className="link" onClick={() => setFolderForm(f)} aria-label={`Settings for folder ${f.name}`}>Settings</button>}
+                  </div>
+                ) })}
+              </div>
+            )}
+            {list.length === 0 ? <p className="muted pad">{searching ? 'Nothing matches.' : countIn(current.id) === 0 && subFolders.length === 0 ? `No ${current.name} resources have been added yet.` : subFolders.length ? 'No resources directly in this folder. Open a folder above.' : 'This folder is empty.'}</p> : (
               <div className="res-grid">
                 {list.map(r => { const open = canOpen(r); const rq = myReq[r.id]; const boss = manages(r.subject_id); const n = approvedFor(r.id).length; return (
                   <article key={r.id} className={'res-card' + (open ? ' open' : rq?.status === 'Waiting' ? ' waiting' : '')}>
@@ -166,6 +212,8 @@ export default function Resources() {
                       {open ? <span className="pill good">Open to you</span> : rq?.status === 'Waiting' ? <span className="pill info">Waiting for approval</span> : <span className="pill lock">Locked</span>}
                     </div>
                     <h3>{r.title}</h3>
+                    {searching && r.folder_id && <p className="res-path">In {pathText(r.folder_id)}</p>}
+                    {boss && isHidden(r.folder_id) && <p className="res-path">Hidden: only your team and people given this resource can see it.</p>}
                     {r.level && <p className="res-level">{r.level}</p>}
                     {r.description && <p className="res-desc">{r.description}</p>}
                     {!open && rq && rq.status !== 'Waiting' && rq.status !== 'Approved' && (
@@ -194,7 +242,10 @@ export default function Resources() {
       </>)}
 
       {asking && <AskModal resource={asking} subject={subjectName(asking.subject_id)} onClose={() => setAsking(null)} onSaved={() => { setAsking(null); load() }} />}
-      {editing && <ResourceForm row={editing} subjects={subjects.filter(s => manages(s.id))} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
+      {editing && <ResourceForm row={editing} subjects={subjects.filter(s => manages(s.id))} folders={folders} pathText={pathText} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
+      {folderForm && <FolderForm row={folderForm} subject={subjectName(folderForm.subject_id)} folders={folders.filter(f => f.subject_id === folderForm.subject_id)} pathText={pathText}
+        blocked={folderForm.id ? below(folderForm.id) : new Set<string>()}
+        onClose={() => setFolderForm(null)} onSaved={gone => { if (gone && folder === folderForm.id) setFolder(folderForm.parent_id ?? ''); setFolderForm(null); load() }} />}
       {access && <AccessModal resource={access} requests={requests.filter(r => r.resource_id === access.id)} onClose={() => setAccess(null)} onChanged={load} />}
     </>
   )
@@ -228,7 +279,7 @@ function AskModal({ resource, subject, onClose, onSaved }: { resource: any; subj
 }
 
 /** Add or change a resource: its details and the two Drive links. */
-function ResourceForm({ row, subjects, onClose, onSaved }: { row: any; subjects: any[]; onClose: () => void; onSaved: () => void }) {
+function ResourceForm({ row, subjects, folders, pathText, onClose, onSaved }: { row: any; subjects: any[]; folders: any[]; pathText: (id?: string | null) => string; onClose: () => void; onSaved: () => void }) {
   const [v, setV] = useState<any>({ title: '', level: '', description: '', word_link: '', pdf_link: '', ...row })
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -237,17 +288,20 @@ function ResourceForm({ row, subjects, onClose, onSaved }: { row: any; subjects:
     e.preventDefault(); setErr('')
     if (!v.word_link.trim() && !v.pdf_link.trim()) return setErr('Add the Word link, the PDF link, or both.')
     setBusy(true)
-    const { error } = await supabase.rpc('save_resource', { p_id: v.id ?? null, p_subject: v.subject_id, p_title: v.title, p_description: v.description || null, p_level: v.level || null, p_word: v.word_link || null, p_pdf: v.pdf_link || null })
+    const { error } = await supabase.rpc('save_resource', { p_id: v.id ?? null, p_subject: v.subject_id, p_title: v.title, p_description: v.description || null, p_level: v.level || null, p_word: v.word_link || null, p_pdf: v.pdf_link || null, p_folder: v.folder_id || null })
     setBusy(false)
     if (error) setErr(friendly(error)); else onSaved()
   }
+  const choices = folders.filter(f => f.subject_id === v.subject_id).map(f => ({ id: f.id, label: pathText(f.id) })).sort((x, y) => x.label.localeCompare(y.label, undefined, { numeric: true, sensitivity: 'base' }))
   return (
     <Modal title={v.id ? 'Edit resource' : 'Add resource'} onClose={onClose} wide>
       <form onSubmit={save}>
         <div className="form-grid">
           <div className="field"><label htmlFor="rs_subject">Subject <span className="req">*</span></label>
-            <select id="rs_subject" required value={v.subject_id ?? ''} onChange={e => set('subject_id', e.target.value)}>{subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-          <div className="field"><label htmlFor="rs_level">Who it is for</label><input id="rs_level" value={v.level ?? ''} placeholder="e.g. Classes 1 to 3" onChange={e => set('level', e.target.value)} /></div>
+            <select id="rs_subject" required value={v.subject_id ?? ''} onChange={e => setV((s: any) => ({ ...s, subject_id: e.target.value, folder_id: null }))}>{subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+          <div className="field"><label htmlFor="rs_folder">Folder</label>
+            <select id="rs_folder" value={v.folder_id ?? ''} onChange={e => set('folder_id', e.target.value || null)}><option value="">Top of the subject (no folder)</option>{choices.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}</select></div>
+          <div className="field span"><label htmlFor="rs_level">Who it is for</label><input id="rs_level" value={v.level ?? ''} placeholder="e.g. Classes 1 to 3" onChange={e => set('level', e.target.value)} /></div>
           <div className="field span"><label htmlFor="rs_title">Name <span className="req">*</span></label><input id="rs_title" required value={v.title} placeholder="e.g. Spoken English curriculum, Term 1" onChange={e => set('title', e.target.value)} /></div>
           <div className="field span"><label htmlFor="rs_desc">What it covers</label><textarea id="rs_desc" rows={2} value={v.description ?? ''} onChange={e => set('description', e.target.value)} />
             <small>Everyone can read the name and this description. Only the links below are protected.</small></div>
@@ -257,6 +311,42 @@ function ResourceForm({ row, subjects, onClose, onSaved }: { row: any; subjects:
         </div>
         {err && <p className="error">{err}</p>}
         <div className="actions"><span className="grow" /><button type="button" onClick={onClose}>Cancel</button><button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div>
+      </form>
+    </Modal>
+  )
+}
+
+/** Add a folder, or rename, move, hide or delete one. */
+function FolderForm({ row, subject, folders, pathText, blocked, onClose, onSaved }: { row: any; subject: string; folders: any[]; pathText: (id?: string | null) => string; blocked: Set<string>; onClose: () => void; onSaved: (gone?: boolean) => void }) {
+  const [v, setV] = useState<any>({ name: '', hidden: false, parent_id: null, ...row })
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  // a folder cannot go inside itself or inside one of its own folders
+  const choices = folders.filter(f => !blocked.has(f.id)).map(f => ({ id: f.id, label: pathText(f.id) })).sort((x, y) => x.label.localeCompare(y.label, undefined, { numeric: true, sensitivity: 'base' }))
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr(''); setBusy(true)
+    const { error } = await supabase.rpc('save_resource_folder', { p_id: v.id ?? null, p_subject: v.subject_id, p_parent: v.parent_id || null, p_name: v.name, p_hidden: !!v.hidden })
+    setBusy(false)
+    if (error) setErr(friendly(error)); else onSaved()
+  }
+  const del = async () => {
+    if (!window.confirm(`Delete the folder "${row.name}"?`)) return
+    setErr(''); setBusy(true)
+    const { error } = await supabase.rpc('delete_resource_folder', { p_id: v.id })
+    setBusy(false)
+    if (error) setErr(friendly(error)); else onSaved(true)
+  }
+  return (
+    <Modal title={v.id ? 'Folder settings' : 'New folder'} onClose={onClose}>
+      <form onSubmit={save}>
+        <div className="field"><label htmlFor="fd_name">Folder name <span className="req">*</span></label>
+          <input id="fd_name" required autoFocus value={v.name} placeholder="e.g. Class 6" onChange={e => setV((s: any) => ({ ...s, name: e.target.value }))} /></div>
+        <div className="field"><label htmlFor="fd_parent">Inside</label>
+          <select id="fd_parent" value={v.parent_id ?? ''} onChange={e => setV((s: any) => ({ ...s, parent_id: e.target.value || null }))}><option value="">{subject} (top)</option>{choices.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}</select></div>
+        <label className="tick"><input type="checkbox" checked={!!v.hidden} onChange={e => setV((s: any) => ({ ...s, hidden: e.target.checked }))} /><span>Hidden folder</span></label>
+        <p className="muted hint">A hidden folder, the folders inside it and its resources are shown only to the {subject} team, the board and admin team. Nobody else can tell it exists. If you give someone a resource from it, they see that one resource and the folders leading to it.</p>
+        {err && <p className="error">{err}</p>}
+        <div className="actions">{v.id && <button type="button" className="danger-link link" disabled={busy} onClick={del}>Delete folder</button>}<span className="grow" /><button type="button" onClick={onClose}>Cancel</button><button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div>
       </form>
     </Modal>
   )
