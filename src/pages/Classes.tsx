@@ -8,6 +8,7 @@ import { MODES, useOptions } from './common'
 import { TimeRequests } from '../components/TimeRequests'
 import { CoverList, CoverModal } from '../components/Cover'
 import { RequestModal, RoomSchedule, ScheduleRequests, placeLabel } from '../components/Schedule'
+import { ClassChangeRequests } from '../components/ClassChanges'
 import { useRooms } from './Training'
 
 export default function Classes() {
@@ -66,6 +67,7 @@ export default function Classes() {
       </div>
       {showRooms && <RoomSchedule key={'rooms' + tick} onClose={() => setShowRooms(false)} />}
       <ScheduleRequests tick={tick} onChanged={() => setTick(t => t + 1)} />
+      <ClassChangeRequests tick={tick} />
       <TimeRequests classes={all} onChanged={() => setTick(t => t + 1)} />
       <CoverList classes={all} tick={coverTick} />
       <Crud key={tick} title="Classes" table="classes" byCentre select="*, class_students(count), class_teachers(count)" fields={fields} order={{ col: 'name' }}

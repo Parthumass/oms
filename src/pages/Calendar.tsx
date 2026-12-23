@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth'
 import { fmtDate, friendly, iso, monthLabel, today, WEEKDAYS } from '../lib/util'
 import { Modal } from '../components/ui'
 import { RequestModal, RequestKind } from '../components/Schedule'
+import { ClassChangeForm, ClassChangeRequests } from '../components/ClassChanges'
 import { useOptions } from './common'
 
 /** A meeting link that is safe to open: web links only, with https:// added when it was typed without. */
@@ -37,6 +38,7 @@ export default function Calendar() {
   const [scope, setScope] = useState<string>(a.isStaff ? 'all' : a.isLead ? 'centre' : 'mine')
   const [data, setData] = useState<any>(null)
   const [open, setOpen] = useState<Item | null>(null)
+  const [askTick, setAskTick] = useState(0)
   const [kinds, setKinds] = useState<Set<string>>(new Set(['class', 'task', 'training', 'booking', 'event']))
   const [away, setAway] = useState('all')   // time off: 'all', 'none' or one person's login id
   const [adding, setAdding] = useState<'menu' | RequestKind | null>(null)
@@ -143,6 +145,7 @@ export default function Calendar() {
   return (
     <>
       <h1>Calendar</h1>
+      <ClassChangeRequests tick={askTick} onChanged={load} />
       <section className="card">
         <div className="card-head wrap">
           <div className="row">
@@ -207,7 +210,7 @@ export default function Calendar() {
           </div>
         )}
       </section>
-      {open && <ItemModal item={open} canChange={manages(open.centre)} mineToCancel={open.by === me} onClose={() => setOpen(null)} onChanged={() => { setOpen(null); load() }} />}
+      {open && <ItemModal item={open} canChange={manages(open.centre)} mineToCancel={open.by === me} canAsk={open.kind === 'class' && open.mine && !manages(open.centre) && !open.off && (open.ist ?? '') >= today()} onAsked={() => setAskTick(t => t + 1)} onClose={() => setOpen(null)} onChanged={() => { setOpen(null); load() }} />}
       {adding === 'menu' && (
         <Modal title="Add to the calendar" onClose={() => setAdding(null)}>
           <div className="add-menu">
@@ -229,7 +232,7 @@ export default function Calendar() {
 }
 
 /** One calendar entry: what it is, and what can be done with it (change, cancel, bring back). */
-function ItemModal({ item: i, canChange, mineToCancel, onClose, onChanged }: { item: Item; canChange: boolean; mineToCancel: boolean; onClose: () => void; onChanged: () => void }) {
+function ItemModal({ item: i, canChange, mineToCancel, canAsk, onAsked, onClose, onChanged }: { item: Item; canChange: boolean; mineToCancel: boolean; canAsk?: boolean; onAsked?: () => void; onClose: () => void; onChanged: () => void }) {
   const [reason, setReason] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -251,6 +254,7 @@ function ItemModal({ item: i, canChange, mineToCancel, onClose, onChanged }: { i
       {i.kind === 'class' && canChange && i.offBy === 'cancel' && (
         <div className="cal-act"><button disabled={busy} onClick={() => run(supabase.from('class_cancellations').delete().eq('class_id', i.id!).eq('cancel_date', i.ist!))}>Bring this class back on {day}</button></div>
       )}
+      {canAsk && i.id && i.ist && <ClassChangeForm classId={i.id} date={i.ist} onSent={() => onAsked?.()} />}
       {i.kind === 'class' && i.offBy === 'holiday' && <p className="muted">It is off because of the holiday. To run it anyway, remove the holiday (click it on the calendar) or add an extra class.</p>}
       {i.kind === 'holiday' && canChange && (
         <div className="cal-act"><button className="danger" disabled={busy} onClick={() => { if (window.confirm(`Remove the holiday "${i.title}"? The classes on those dates are back on.`)) run(supabase.from('holidays').delete().eq('id', i.id!)) }}>Remove this holiday</button></div>

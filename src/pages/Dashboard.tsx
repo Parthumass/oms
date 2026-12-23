@@ -10,6 +10,7 @@ import { AskTimeChange, TimeRequests } from '../components/TimeRequests'
 import { CoverList, CoverModal } from '../components/Cover'
 import { istLabel, localTime } from './Calendar'
 import { RequestKind, RequestModal, RoomSchedule, ScheduleRequests, placeLabel } from '../components/Schedule'
+import { ClassChangeRequests } from '../components/ClassChanges'
 import { useRooms } from './Training'
 
 const NONE: any[] = []
@@ -79,6 +80,7 @@ export default function Dashboard() {
         </div>
         {showRooms && <RoomSchedule key={reqTick} onClose={() => setShowRooms(false)} />}
         <ScheduleRequests tick={reqTick} onChanged={() => setReqTick(t => t + 1)} />
+        <ClassChangeRequests tick={reqTick} onChanged={() => setReqTick(t => t + 1)} />
         {d.classes.length === 0 && <p className="card pad muted">No class has been assigned to you yet. Your centre lead will add you to one, or propose one above.</p>}
         <div className="cards">
           {calc.byClass.map(({ c, pct: p }: any) => (
@@ -107,6 +109,7 @@ export default function Dashboard() {
     <>
       <div className="title-row"><h1>Dashboard</h1><CentreSelect centres={centres} value={centreId} onChange={setCentreId} /></div>
       {a.canManage && <CoverList />}
+      {a.canManage && <ClassChangeRequests />}
       <div className="stats">
         <Stat label="Active students" value={calc.active.length} sub={`${calc.active.filter((s: any) => s.gender === 'Female').length} girls · ${calc.active.filter((s: any) => s.gender === 'Male').length} boys`} />
         {!a.isPartner && <Stat label="Active volunteers" value={vols.length} />}
