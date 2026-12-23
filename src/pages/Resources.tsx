@@ -207,7 +207,7 @@ function AskModal({ resource, subject, onClose, onSaved }: { resource: any; subj
   const [busy, setBusy] = useState(false)
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setErr('')
-    if (reason.trim().length < 10) return setErr('Say in a sentence why you need this resource.')
+    if (reason.trim().length < 3) return setErr('Say why you need this resource. A few words are enough.')
     setBusy(true)
     const { error } = await supabase.rpc('request_resource', { p_resource: resource.id, p_reason: reason })
     setBusy(false)
@@ -218,8 +218,8 @@ function AskModal({ resource, subject, onClose, onSaved }: { resource: any; subj
       <form onSubmit={save}>
         <p><b>{resource.title}</b><small className="block muted">{[subject, resource.level].filter(Boolean).join(' · ')}</small></p>
         <div className="field"><label htmlFor="ask_reason">Why do you need this resource? <span className="req">*</span></label>
-          <textarea id="ask_reason" rows={4} required value={reason} onChange={e => setReason(e.target.value)} placeholder="For example: I teach spoken English to Class 4 at SOS Bhopal and need the lesson plans for this term." />
-          <small>The {subject} curriculum team reads this and decides. You will see the answer on this page.</small></div>
+          <textarea id="ask_reason" rows={2} required value={reason} onChange={e => setReason(e.target.value)} placeholder="For example: Class 4 spoken English, SOS Bhopal" />
+          <small>A few words are enough. The {subject} curriculum team reads this and decides, and you will see the answer on this page.</small></div>
         {err && <p className="error">{err}</p>}
         <div className="actions"><span className="grow" /><button type="button" onClick={onClose}>Cancel</button><button className="primary" disabled={busy}>{busy ? 'Sending…' : 'Send request'}</button></div>
       </form>
