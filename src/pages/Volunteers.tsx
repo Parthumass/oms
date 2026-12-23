@@ -40,7 +40,7 @@ export default function Volunteers() {
   }, [])
   useEffect(() => { loadLogins() }, [loadLogins])
 
-  const mine = (r: any) => a.isStaff || r.centre_id === a.profile?.centre_id
+  const mine = (r: any) => a.managesCentre(r.centre_id)
   const fields: Field[] = [
     { key: 'code', label: 'Code', form: false },
     { key: 'full_name', label: 'Name', required: true },

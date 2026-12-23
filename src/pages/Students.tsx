@@ -45,11 +45,11 @@ export default function Students() {
   return (
     <>
       <Crud title="Students" table="students" byCentre defaultSort={byClassThenName} filters={[{ key: 'standard', label: 'Class' }, { key: 'section', label: 'Section' }]} fields={fields} order={{ col: 'full_name' }}
-        canAdd canEdit canDelete={a.isAdmin}
+        canAdd canEdit={r => a.managesCentre(r.centre_id)} canDelete={a.isAdmin}
         defaults={{ status: 'Active', centre_id: o.myCentre, verified: false }}
         clean={v => ({ ...v, standard: v.standard?.trim() || null, section: v.section?.trim().toUpperCase() || null })}
         hint="Volunteers and partners see only the name, code and class of their own students. Family details stay with centre leads and the admin team."
-        actions={r => <button className="link" onClick={() => setContact(r)}>Family details</button>} />
+        actions={r => a.managesCentre(r.centre_id) ? <button className="link" onClick={() => setContact(r)}>Family details</button> : <small className="muted">View only</small>} />
       {contact && <ContactForm student={contact} onClose={() => setContact(null)} />}
     </>
   )

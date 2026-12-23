@@ -55,7 +55,7 @@ export default function Tasks() {
   useEffect(() => {
     if (!a.canManage) return
     supabase.from('profiles').select('id, full_name, email, code, role, volunteer_id, active').limit(2000).then(({ data }) => {
-      const mine = new Set(a.lookups.volunteers.filter(v => v.centre_id === a.profile?.centre_id).map(v => v.id))
+      const mine = new Set(a.lookups.volunteers.filter(v => a.leadsCentre(v.centre_id)).map(v => v.id))
       setPeople((data ?? []).filter((p: any) => p.active && p.role && p.role !== 'partner' && p.id !== me
         && (a.isStaff || (p.role === 'volunteer' && mine.has(p.volunteer_id)))))
     })

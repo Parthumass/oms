@@ -16,6 +16,12 @@ type Ctx = {
   canManage: boolean
   /** An admin, board member or centre lead whose login is also linked to a volunteer record. */
   alsoVolunteer: boolean
+  /** A centre lead's centres: the main one on the login and any others they were given. */
+  myCentres: string[]
+  /** True for a centre lead at one of their own centres. */
+  leadsCentre: (centre?: string | null) => boolean
+  /** The admin team and board everywhere, a centre lead at their own centres. */
+  managesCentre: (centre?: string | null) => boolean
   /** Set while a board member or admin is looking at the portal as someone else. Everything is read-only then. */
   viewAs: { realName: string; expiresAt: string } | null
 }
@@ -30,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [recovering, setRecovering] = useState(false)
   const [lookups, setLookups] = useState<Lookups>(empty)
   const [viewAs, setViewAs] = useState<Ctx['viewAs']>(null)
+  const [moreCentres, setMoreCentres] = useState<string[]>([])
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); if (!data.session) setLoading(false) })
@@ -61,7 +68,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const st = (await supabase.rpc('view_as_status')).data as any
       const who = st?.target ?? uid
       const { data } = await supabase.from('profiles').select('*').eq('id', who).maybeSingle()
+      const more = data?.role === 'centre_lead' ? (await supabase.from('profile_centres').select('centre_id').eq('profile_id', who)).data ?? [] : []
       if (cancelled) return
+      setMoreCentres(more.map((x: any) => x.centre_id))
       setViewAs(st?.target ? { realName: st.real_name, expiresAt: st.expires_at } : null)
       setProfile(data as Profile | null)
       if (data?.role && data.active && !data.must_change_password) await reloadLookups()
@@ -71,6 +80,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [uid, reloadLookups])
 
   const role = profile?.active ? profile.role : null
+  const myCentres = role === 'centre_lead' ? [...new Set([profile?.centre_id, ...moreCentres].filter(Boolean) as string[])] : []
+  const leadsCentre = (c?: string | null) => !!c && myCentres.includes(c)
+  const staff = role === 'admin' || role === 'board'
   const value: Ctx = {
     session, profile, loading, recovering, lookups, reloadLookups,
     doneRecovering: () => setRecovering(false),
@@ -81,7 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isPartner: role === 'partner',
     canManage: role === 'admin' || role === 'board' || role === 'centre_lead',
     alsoVolunteer: !!role && role !== 'volunteer' && !!profile?.volunteer_id,
-    viewAs,
+    viewAs, myCentres, leadsCentre, managesCentre: c => staff || leadsCentre(c),
   }
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>
 }

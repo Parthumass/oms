@@ -24,7 +24,9 @@ export default function Attendance() {
   const [joining, setJoining] = useState<any | null>(null)
 
   const myVol = a.profile?.volunteer_id
-  const canEditAll = !!cls && (a.canManage || isTeacher(cls))
+  // the admin team, the board and this centre's lead manage the class; a curriculum team member from elsewhere only views it
+  const mng = !!cls && a.managesCentre(cls.centre_id)
+  const canEditAll = !!cls && (mng || isTeacher(cls))
   const canEdit = (s: any) => canEditAll || (!!myVol && s.taught_by === myVol)
   const key = (sid: string, stu: string) => sid + '|' + stu
   // a class day before the student joined the class: not theirs, never counted
@@ -217,7 +219,7 @@ export default function Attendance() {
                     <tr key={st.id}>
                       <td className="sticky name"><b>{st.full_name}</b><small>{st.code}{st.status === 'Inactive' ? ' · inactive' : ''}
                         {st.joined_on && <> · joined {fmtDate(st.joined_on)}</>}
-                        {a.canManage && <> · <button className="link" onClick={() => setJoining(st)}>{st.joined_on ? 'change' : 'joined late?'}</button></>}</small></td>
+                        {mng && <> · <button className="link" onClick={() => setJoining(st)}>{st.joined_on ? 'change' : 'joined late?'}</button></>}</small></td>
                       {sessions.map(s => { if (notYet(st, s)) return <td key={s.id} className="cell"><span className="mark not-yet" title={`Joined this class on ${fmtDate(st.joined_on)}`}>–</span></td>
                         const v = marks[key(s.id, st.id)]; const ed = canEdit(s); return (
                         <td key={s.id} className="cell">
@@ -238,7 +240,7 @@ export default function Attendance() {
         {!loading && students.length > 0 && sessions.length === 0 && <p className="muted pad">No class dates in {monthLabel(ym.y, ym.m)} yet.{canEditAll ? ' Add one above to start marking.' : ''}</p>}
       </section>
       {open && cls && (
-        <SessionModal session={open} canEdit={canEdit(open)} canManage={a.canManage} volunteers={o.volunteers}
+        <SessionModal session={open} canEdit={canEdit(open)} canManage={mng} volunteers={o.volunteers}
           onFill={v => { fillBlanks(open, v); setOpen(null) }} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); load() }} />
       )}
       {joining && cls && <JoinedModal classId={cls.id} student={joining} onClose={() => setJoining(null)} onSaved={() => { setJoining(null); load() }} />}

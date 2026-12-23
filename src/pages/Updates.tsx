@@ -100,7 +100,7 @@ function PostForm({ post, onClose, onSaved }: { post: any; onClose: () => void; 
 
   useEffect(() => {
     supabase.from('profiles').select('id, full_name, email, code, role, volunteer_id, active').limit(2000).then(({ data }) => {
-      const mine = new Set(a.lookups.volunteers.filter(x => x.centre_id === a.profile?.centre_id).map(x => x.id))
+      const mine = new Set(a.lookups.volunteers.filter(x => a.leadsCentre(x.centre_id)).map(x => x.id))
       setPeople((data ?? []).filter((p: any) => p.active && p.role && p.id !== me && (a.isStaff || (p.role === 'volunteer' && mine.has(p.volunteer_id))))
         .sort((x: any, y: any) => who(x).localeCompare(who(y))))
     })

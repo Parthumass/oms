@@ -8,7 +8,7 @@ export default function OtherTime() {
   const a = useAuth()
   const o = useOptions()
   const me = a.profile?.volunteer_id ?? null
-  const mine = a.lookups.volunteers.filter(v => a.isStaff || v.centre_id === a.profile?.centre_id).map(v => ({ value: v.id, label: `${v.full_name} (${v.code})` }))
+  const mine = a.lookups.volunteers.filter(v => a.managesCentre(v.centre_id)).map(v => ({ value: v.id, label: `${v.full_name} (${v.code})` }))
   return (
     <Crud title="Other volunteer time" table="non_teaching_logs" select="*, volunteers(full_name, code)" order={{ col: 'log_date', asc: false }}
       canAdd canEdit canDelete defaults={{ volunteer_id: me, log_date: new Date().toISOString().slice(0, 10), duration_min: 60 }}

@@ -23,8 +23,8 @@ export default function Assessments() {
   const [edit, setEdit] = useState<any | null>(null)
   const [err, setErr] = useState('')
   // the centre lead or admin team sets up the exam; the class teacher enters marks
-  const canSetUp = !!cls && a.canManage
-  const canMark = !!cls && (a.canManage || isTeacher(cls))
+  const canSetUp = !!cls && a.managesCentre(cls.centre_id)
+  const canMark = !!cls && (canSetUp || isTeacher(cls))
 
   const load = useCallback(async () => {
     if (!classId) return

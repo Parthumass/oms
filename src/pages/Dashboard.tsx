@@ -99,7 +99,7 @@ export default function Dashboard() {
       </>
     )
   }
-  const vols = a.lookups.volunteers.filter(v => v.status === 'Active' && (a.isStaff || v.centre_id === a.profile?.centre_id) && (!centreId || v.centre_id === centreId))
+  const vols = a.lookups.volunteers.filter(v => v.status === 'Active' && a.managesCentre(v.centre_id) && (!centreId || v.centre_id === centreId))
   return (
     <>
       <div className="title-row"><h1>Dashboard</h1><CentreSelect centres={centres} value={centreId} onChange={setCentreId} /></div>

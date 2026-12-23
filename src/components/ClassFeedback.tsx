@@ -107,7 +107,7 @@ function ObservationForm({ row, led = [], onClose, onSaved }: { row?: any; led?:
   const a = useAuth()
   const me = a.profile!.id
   // centre leads and the board: their volunteers. Curriculum teams: the teachers of their subject.
-  const mine = a.canManage ? a.lookups.volunteers.filter(v => v.status !== 'Inactive' && (a.isStaff || v.centre_id === a.profile?.centre_id) && v.id !== a.profile?.volunteer_id) : []
+  const mine = a.canManage ? a.lookups.volunteers.filter(v => v.status !== 'Inactive' && a.managesCentre(v.centre_id) && v.id !== a.profile?.volunteer_id) : []
   const volunteers = [...mine, ...led.filter(x => !mine.some(v => v.id === x.id))].sort((x, y) => x.full_name.localeCompare(y.full_name))
   const [v, setV] = useState<any>(row
     ? { volunteer_id: row.volunteer_id, round: row.round, cycle: row.cycle, observer: row.observer, class_name: row.class_name ?? '', due_date: row.due_date ?? '', note: row.note ?? '' }
@@ -206,7 +206,7 @@ function ObservationDetail({ row: initial, all, led = [], onClose }: { row: any;
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const centre = a.lookups.volunteers.find(v => v.id === o.volunteer_id)?.centre_id
-  const manage = a.isStaff || (a.isLead && !!centre && centre === a.profile?.centre_id) || led.some(x => x.id === o.volunteer_id)
+  const manage = a.managesCentre(centre) || led.some(x => x.id === o.volunteer_id)
   const filling = o.observer === me && o.status === 'To do'
 
   const load = useCallback(async () => {

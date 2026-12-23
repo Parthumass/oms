@@ -39,7 +39,7 @@ export default function Calendar() {
   const [adding, setAdding] = useState<'menu' | RequestKind | null>(null)
   const [holiday, setHoliday] = useState(false)
   /** may this person change things at this centre (null = every centre)? */
-  const manages = (centre?: string | null) => a.isStaff || (a.isLead && !!centre && centre === a.profile?.centre_id)
+  const manages = (centre?: string | null) => a.managesCentre(centre)
 
   const load = useCallback(() => {
     return Promise.all([
@@ -298,7 +298,7 @@ function HolidayModal({ holidays, classes, centres, onClose, onChanged }: { holi
     setDone(`${v.name} is set. ${hit} class${hit === 1 ? '' : 'es'} cancelled.`); setV(s => ({ ...s, name: '' })); onChanged()
   }
   const coming = holidays.filter(h => h.end_date >= today())
-  const canRemove = (h: any) => a.isStaff || (a.isLead && h.centre_id === a.profile?.centre_id)
+  const canRemove = (h: any) => a.managesCentre(h.centre_id)
   const centreName = (id?: string | null) => (id ? centres.find(c => c.value === id)?.label ?? '' : 'All centres')
   return (
     <Modal title="Holiday" onClose={onClose} wide>

@@ -70,15 +70,15 @@ export default function Classes() {
       <TimeRequests classes={all} onChanged={() => setTick(t => t + 1)} />
       <CoverList classes={all} tick={coverTick} />
       <Crud key={tick} title="Classes" table="classes" byCentre select="*, class_students(count), class_teachers(count)" fields={fields} order={{ col: 'name' }}
-        canAdd canEdit canDelete={a.isStaff}
+        canAdd canEdit={r => a.managesCentre(r.centre_id)} canDelete={a.isStaff}
         prepare={r => ({ ...r, room_id: r.own_room ? 'own' : r.room_id ?? '' })}
         clean={v => { const own = v.room_id === 'own'; return { ...v, room_id: own ? null : v.room_id || null, own_room: own, meeting_link: own ? v.meeting_link || null : null } }}
         defaults={{ centre_id: o.myCentre, mode: 'Online', duration_min: 60, active: true, weekdays: [], start_date: new Date().toISOString().slice(0, 10) }}
         hint="A class links its teachers to a group of students. This is what decides which students a volunteer can see. Teachers adds more teachers to a class; Hand over gives one date to someone else."
         actions={r => (<>
-          <button className="link" onClick={() => setRoster(r)}>Students</button>
+          {a.managesCentre(r.centre_id) && <><button className="link" onClick={() => setRoster(r)}>Students</button>
           <button className="link" onClick={() => setTeachers(r)}>Teachers</button>
-          <button className="link" onClick={() => setCover(r)}>Hand over</button>
+          <button className="link" onClick={() => setCover(r)}>Hand over</button></>}
           <Link className="link" to={`/attendance?class=${r.id}`}>Attendance</Link>
         </>)} />
       {roster && (

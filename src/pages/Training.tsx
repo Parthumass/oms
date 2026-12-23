@@ -25,7 +25,7 @@ function ManageTraining() {
   const rooms = useRooms()
   const [tick, setTick] = useState(0)
   useEffect(() => { supabase.from('training_topics').select('*').eq('active', true).order('sort').then(({ data }) => setTopics(data ?? [])) }, [tick])
-  const vols = a.lookups.volunteers.filter(v => v.status === 'Active' && (a.isStaff || v.centre_id === a.profile?.centre_id))
+  const vols = a.lookups.volunteers.filter(v => v.status === 'Active' && a.managesCentre(v.centre_id))
   const volOpts = vols.map(v => ({ value: v.id, label: v.full_name, sub: v.code }))
   // people with a login but no volunteer record: board, admin team, centre leads
   const [staff, setStaff] = useState<any[]>([])
@@ -91,11 +91,11 @@ function ManageTraining() {
       {tab === 'Meetings and sessions' && (
         <Crud key={'s' + tick} title="Meetings and sessions" table="training_sessions" select="*, training_attendance(count), training_invites(count), training_attendance_logins(count), training_invites_logins(count)" addLabel="Add meeting or session" fields={fields}
           order={{ col: 'session_date', asc: false }} canAdd canDelete
-          canEdit={r => a.isStaff || r.centre_id === a.profile?.centre_id}
+          canEdit={r => a.managesCentre(r.centre_id)}
           defaults={{ kind: 'Meeting', centre_id: o.myCentre, mode: 'Online', audience: 'Everyone' }}
           hint="Add a meeting or training session, use Invite to choose who should come, then Mark attendance afterwards. Record shows who was invited and who was there."
           actions={r => <><button className="link" onClick={() => setInvite(r)}>Invite</button>
-            {(a.isStaff || (a.isLead && r.centre_id === a.profile?.centre_id)) && (!r.cal_wanted || r.cal_error) && <button className="link" onClick={() => setCal(r)}>{r.cal_error ? 'Resend calendar invites' : 'Send calendar invites'}</button>}
+            {a.managesCentre(r.centre_id) && (!r.cal_wanted || r.cal_error) && <button className="link" onClick={() => setCal(r)}>{r.cal_error ? 'Resend calendar invites' : 'Send calendar invites'}</button>}
             <button className="link" onClick={() => setMark(r)}>Mark attendance</button><button className="link" onClick={() => setRecord(r)}>Record</button></>} />
       )}
       {tab === 'Feedback' && <FeedbackList />}

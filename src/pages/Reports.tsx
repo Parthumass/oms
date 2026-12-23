@@ -129,7 +129,7 @@ function HoursReport() {
   const a = useAuth()
   const [rows, setRows] = useState<any[]>([])
   useEffect(() => { supabase.from('volunteer_hours').select('*').order('full_name').limit(5000).then(({ data }) => setRows(data ?? [])) }, [])
-  const mine = useMemo(() => rows.filter(r => a.isStaff || r.centre_id === a.profile?.centre_id), [rows, a.isStaff, a.profile])
+  const mine = useMemo(() => rows.filter(r => a.managesCentre(r.centre_id)), [rows, a.isStaff, a.profile, a.myCentres.join()])
   const { centres, centreId, setCentreId } = useCentreFilter(mine)
   const shown = centreId ? mine.filter(r => r.centre_id === centreId) : mine
   const total = (r: any) => Number(r.teaching_min) + Number(r.event_min) + Number(r.other_min)

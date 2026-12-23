@@ -138,7 +138,7 @@ export function ScheduleRequests({ tick = 0, onChanged }: { tick?: number; onCha
     supabase.from('classes').select('id, name').limit(2000).then(({ data }) => setClasses(data ?? []))
   }, [])
   useEffect(load, [load, tick])
-  const canDecide = (r: any) => (r.status === 'Waiting for centre lead' && (a.isStaff || (a.isLead && r.centre_id === a.profile?.centre_id)))
+  const canDecide = (r: any) => (r.status === 'Waiting for centre lead' && a.managesCentre(r.centre_id))
     || (r.status === 'Waiting for board' && a.isStaff)
   const decide = async (r: any, ok: boolean) => {
     setErr('')

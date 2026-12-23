@@ -7,7 +7,7 @@ export function useOptions() {
   const a = useAuth()
   return useMemo(() => {
     const centres: Opt[] = a.lookups.centres
-      .filter(c => !a.isLead || c.id === a.profile?.centre_id)
+      .filter(c => !a.isLead || a.leadsCentre(c.id))
       .map(c => ({ value: c.id, label: c.name }))
     const allCentres: Opt[] = a.lookups.centres.map(c => ({ value: c.id, label: c.name }))
     const programs: Opt[] = a.lookups.programs.map(p => ({ value: p.id, label: p.name }))
@@ -17,7 +17,7 @@ export function useOptions() {
       .map(v => ({ value: v.id, label: `${v.full_name} (${v.code})` }))
     const allVolunteers: Opt[] = a.lookups.volunteers.map(v => ({ value: v.id, label: `${v.full_name} (${v.code})` }))
     return { centres, allCentres, programs, partners, volunteers, allVolunteers, myCentre: a.isLead ? a.profile?.centre_id ?? null : null }
-  }, [a.lookups, a.isLead, a.profile])
+  }, [a.lookups, a.isLead, a.profile, a.myCentres.join()])
 }
 export const GENDERS = ['Female', 'Male', 'Other']
 export const STATUS = ['Active', 'Inactive']
