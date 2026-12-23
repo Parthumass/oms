@@ -1,4 +1,5 @@
 import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { downloadCsv, friendly } from '../lib/util'
 import { CentreSelect, Field, FormFields, Modal, plain, show } from './ui'
@@ -79,6 +80,17 @@ export default function Crud(p: Props) {
     return list
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inCentre, q, picks, filterOptions, sort])
+  // other pages can link straight to a form: ?add=1 opens Add, ?edit=<id> opens that row
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    const add = params.get('add'), ed = params.get('edit')
+    if (loading || (!add && !ed)) return
+    setFormErr('')
+    if (add && p.canAdd) setEditing({ ...(p.defaults ?? {}) })
+    else if (ed) { const r = rows.find(x => x.id === ed); if (r && editable(r)) setEditing(p.prepare ? p.prepare({ ...r }) : { ...r }) }
+    const n = new URLSearchParams(params); n.delete('add'); n.delete('edit'); setParams(n, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, params])
   const sortBy = (key: string) => setSort(s => (s?.key !== key ? { key, asc: true } : s.asc ? { key, asc: false } : null))
 
   const editable = (r: any) => (typeof p.canEdit === 'function' ? p.canEdit(r) : !!p.canEdit)

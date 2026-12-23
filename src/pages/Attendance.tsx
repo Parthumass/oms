@@ -57,6 +57,18 @@ export default function Attendance() {
   const myCoverDates = covers.filter(k => k.volunteer_id === myVol && k.cover_date <= today() && !sessions.some(s => s.session_date === k.cover_date)
     && k.cover_date.slice(0, 7) === `${ym.y}-${String(ym.m + 1).padStart(2, '0')}`).map(k => k.cover_date as string)
 
+  // holidays at this centre and dates this class was cancelled: no column is offered for those
+  const [offDays, setOffDays] = useState<{ holidays: any[]; cancels: string[] }>({ holidays: [], cancels: [] })
+  useEffect(() => {
+    if (!cls) return
+    let stop = false
+    Promise.all([
+      supabase.from('holidays').select('name, start_date, end_date, centre_id').limit(1000),
+      supabase.from('class_cancellations').select('cancel_date').eq('class_id', cls.id).limit(1000),
+    ]).then(([h, k]) => { if (!stop) setOffDays({ holidays: (h.data ?? []).filter((x: any) => !x.centre_id || x.centre_id === cls.centre_id), cancels: (k.data ?? []).map((x: any) => x.cancel_date) }) })
+    return () => { stop = true }
+  }, [cls])
+  const isOff = (d: string) => offDays.cancels.includes(d) || offDays.holidays.some(h => d >= h.start_date && d <= h.end_date)
   // Scheduled class days in this month that have no column yet (up to today).
   const suggestions = useMemo(() => {
     if (!cls || !canEditAll || !cls.weekdays?.length) return []
@@ -66,10 +78,10 @@ export default function Attendance() {
     for (let d = 1; d <= last; d++) {
       const dt = new Date(ym.y, ym.m, d)
       const s = iso(dt)
-      if (cls.weekdays.includes(dt.getDay()) && !have.has(s) && s <= today() && s >= cls.start_date && (!cls.end_date || s <= cls.end_date)) out.push(s)
+      if (cls.weekdays.includes(dt.getDay()) && !have.has(s) && !isOff(s) && s <= today() && s >= cls.start_date && (!cls.end_date || s <= cls.end_date)) out.push(s)
     }
     return out
-  }, [cls, sessions, ym, canEditAll])
+  }, [cls, sessions, ym, canEditAll, offDays])
 
   const addDate = async (d: string) => {
     setErr('')
