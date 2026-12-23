@@ -1,0 +1,294 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import Crud from '../components/Crud'
+import { Field, Modal, Tabs } from '../components/ui'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../lib/auth'
+import { fmtDate, friendly } from '../lib/util'
+import { useTeams } from './Teams'
+
+const DRIVE_HELP = 'Paste the Google Drive link. Keep the file in the Pratyagra Drive, shared as "Anyone with the link can view", with download, print and copy switched off for viewers.'
+
+/** Requests waiting for the signed-in person to decide (subjects they look after). Shown next to Resources in the menu. */
+export function useResourceAsks(enabled: boolean, userId?: string) {
+  const [n, setN] = useState(0)
+  useEffect(() => {
+    if (!enabled || !userId) return
+    let stop = false
+    // the database only returns my own requests and those of subjects I look after
+    const run = () => supabase.from('resource_requests').select('id', { count: 'exact', head: true }).eq('status', 'Waiting').neq('requested_by', userId)
+      .then(({ count }) => { if (!stop) setN(count ?? 0) })
+    run(); const t = setInterval(run, 120000)
+    return () => { stop = true; clearInterval(t) }
+  }, [enabled, userId])
+  return n
+}
+
+export default function Resources() {
+  const a = useAuth()
+  const me = a.profile?.id
+  const [subjects, setSubjects] = useState<any[]>([])
+  const [resources, setResources] = useState<any[]>([])
+  const [links, setLinks] = useState<Record<string, any>>({})
+  const [requests, setRequests] = useState<any[]>([])
+  const [mine, setMine] = useState<Set<string>>(new Set())
+  const [loading, setLoading] = useState(true)
+  const [err, setErr] = useState('')
+  const [subject, setSubject] = useState('')
+  const [q, setQ] = useState('')
+  const [only, setOnly] = useState<'all' | 'open' | 'locked'>('all')
+  const [asking, setAsking] = useState<any | null>(null)
+  const [editing, setEditing] = useState<any | null>(null)
+  const [access, setAccess] = useState<any | null>(null)
+  const [setup, setSetup] = useState(false)
+  const [notes, setNotes] = useState<Record<string, string>>({})
+
+  const load = useCallback(async () => {
+    const [s, r, l, rq, m] = await Promise.all([
+      supabase.from('resource_subjects').select('*').order('sort').order('name'),
+      supabase.from('resources').select('*').order('title').limit(5000),
+      supabase.from('resource_links').select('*').limit(5000),
+      supabase.from('resource_requests').select('*').order('created_at', { ascending: false }).limit(5000),
+      supabase.rpc('my_resource_subjects'),
+    ])
+    const bad = s.error ?? r.error ?? l.error ?? rq.error
+    setErr(bad ? friendly(bad) : '')
+    setSubjects(s.data ?? []); setResources(r.data ?? []); setRequests(rq.data ?? [])
+    setLinks(Object.fromEntries((l.data ?? []).map((x: any) => [x.resource_id, x])))
+    setMine(new Set(((m.data ?? []) as any[]).map(x => (typeof x === 'string' ? x : x.my_resource_subjects))))
+    setLoading(false)
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const tabs = useMemo(() => subjects.filter(s => s.active || a.isStaff), [subjects, a.isStaff])
+  const current = tabs.find(s => s.id === subject) ?? tabs[0] ?? null
+  const manages = (subjectId?: string) => !!subjectId && mine.has(subjectId)
+  const iManage = current ? manages(current.id) : false
+  const subjectName = (id: string) => subjects.find(s => s.id === id)?.name ?? ''
+  const resById = useMemo(() => Object.fromEntries(resources.map(r => [r.id, r])), [resources])
+
+  // my latest request for each resource
+  const myReq = useMemo(() => {
+    const m: Record<string, any> = {}
+    for (const r of requests) if (r.requested_by === me && !m[r.resource_id]) m[r.resource_id] = r
+    return m
+  }, [requests, me])
+  const canOpen = (r: any) => !!links[r.id]
+  const approvedFor = (id: string) => requests.filter(r => r.resource_id === id && r.status === 'Approved')
+  const toDecide = requests.filter(r => r.status === 'Waiting' && r.requested_by !== me && manages(resById[r.resource_id]?.subject_id))
+
+  const list = resources
+    .filter(r => r.subject_id === current?.id)
+    .filter(r => only === 'all' || (only === 'open') === canOpen(r))
+    .filter(r => { const s = q.trim().toLowerCase(); return !s || [r.title, r.level, r.description].some(x => (x ?? '').toLowerCase().includes(s)) })
+  const countIn = (id: string) => resources.filter(r => r.subject_id === id).length
+
+  const run = async (call: PromiseLike<{ error: any }>) => { setErr(''); const { error } = await call; if (error) setErr(friendly(error)); else load() }
+  const decide = (r: any, ok: boolean) => run(supabase.rpc('decide_resource_request', { p_id: r.id, p_approve: ok, p_note: notes[r.id] || null }))
+  const withdraw = (r: any) => run(supabase.rpc('withdraw_resource_request', { p_id: r.id }))
+  const remove = (r: any) => {
+    if (!window.confirm(`Delete "${r.title}"? Its links and every request for it are removed too. The files in Drive are not touched.`)) return
+    run(supabase.from('resources').delete().eq('id', r.id))
+  }
+
+  const subjectFields: Field[] = [
+    { key: 'name', label: 'Subject', required: true },
+    { key: 'team_id', label: 'Team that looks after it', type: 'select', options: useTeams().map(t => ({ value: t.id, label: t.name })),
+      help: 'Members of this team add the resources of this subject and approve requests for them. The board and admin team always can. Teams are made under Teams.' },
+    { key: 'sort', label: 'Order', type: 'number', list: false, help: 'Lower numbers come first.' },
+    { key: 'active', label: 'Shown', type: 'bool' },
+  ]
+
+  if (loading) return <><h1>Resources</h1><p className="muted">Loading…</p></>
+  return (
+    <>
+      <div className="title-row">
+        <h1>Resources</h1>
+        {a.isStaff && <button className={setup ? 'on' : ''} aria-pressed={setup} onClick={() => setSetup(s => !s)}>{setup ? 'Done setting up' : 'Set up subjects'}</button>}
+      </div>
+      <div className="res-notice">
+        <b>Protected teaching material.</b> Everything here belongs to Pratyagra Education Foundation. Pick a subject, ask for the resource you need and say why.
+        The curriculum team for that subject decides, and the Word and PDF copies open for you once it is approved. Please do not pass the links or files on to anyone else.
+      </div>
+      {err && <p className="error">{err}</p>}
+
+      {setup && a.isStaff && (
+        <Crud title="Subjects" table="resource_subjects" fields={subjectFields} order={{ col: 'sort' }} canAdd canEdit canDelete addLabel="Add subject"
+          defaults={{ active: true, sort: subjects.length + 1 }} onChanged={load}
+          hint="One tab per subject. Choose the team that looks after each one. A subject that still has resources cannot be deleted; untick Shown to hide it." />
+      )}
+
+      {toDecide.length > 0 && (
+        <section className="card">
+          <div className="card-head"><h2>Requests waiting for you <span className="count">{toDecide.length}</span></h2></div>
+          <p className="muted hint">Approving opens the Word and PDF copies of that one resource for that person. You can take access back later under Access.</p>
+          <div className="table-wrap"><table>
+            <thead><tr><th>Resource</th><th>Subject</th><th>Asked by</th><th>Why they need it</th><th>Asked on</th><th /></tr></thead>
+            <tbody>{toDecide.map(r => (
+              <tr key={r.id}>
+                <td><b>{resById[r.resource_id]?.title}</b></td><td>{subjectName(resById[r.resource_id]?.subject_id)}</td>
+                <td>{r.requester_name}</td><td className="res-reason">{r.reason}</td><td>{fmtDate(r.created_at.slice(0, 10))}</td>
+                <td className="row-actions">
+                  <input className="mini" placeholder="Note (optional)" aria-label="Note" value={notes[r.id] ?? ''} onChange={e => setNotes(n => ({ ...n, [r.id]: e.target.value }))} />
+                  <button className="link" onClick={() => decide(r, true)}>Approve</button><button className="link danger-link" onClick={() => decide(r, false)}>Decline</button>
+                </td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        </section>
+      )}
+
+      {tabs.length === 0 ? <p className="card pad muted">No subjects yet.{a.isStaff ? ' Use Set up subjects to add the first one.' : ''}</p> : (<>
+        {tabs.length <= 6
+          ? <Tabs tabs={tabs.map(s => s.name)} value={current?.name ?? ''} onChange={n => setSubject(tabs.find(s => s.name === n)?.id ?? '')} />
+          : <div className="row page-actions"><label htmlFor="res_subject"><b>Subject</b></label>
+              <select id="res_subject" value={current?.id ?? ''} onChange={e => setSubject(e.target.value)}>{tabs.map(s => <option key={s.id} value={s.id}>{s.name} ({countIn(s.id)})</option>)}</select></div>}
+        {current && (
+          <section className="card">
+            <div className="card-head wrap">
+              <h2>{current.name} <span className="count">{countIn(current.id)}</span>{!current.active && <small className="muted"> hidden</small>}</h2>
+              <div className="row wrap">
+                <div className="seg" role="group" aria-label="Which resources">
+                  <button className={only === 'all' ? 'on' : ''} onClick={() => setOnly('all')}>All</button>
+                  <button className={only === 'open' ? 'on' : ''} onClick={() => setOnly('open')}>Open to me</button>
+                  <button className={only === 'locked' ? 'on' : ''} onClick={() => setOnly('locked')}>Locked</button>
+                </div>
+                <input className="search" placeholder="Search" value={q} onChange={e => setQ(e.target.value)} aria-label="Search resources" />
+                {iManage && <button className="primary" onClick={() => setEditing({ subject_id: current.id })}>Add resource</button>}
+              </div>
+            </div>
+            {iManage && <p className="muted hint">You look after {current.name}: you can add resources here and decide who may open them.{a.isStaff && !current.team_id ? ' No team has been chosen for this subject yet, so only the board and admin team can do this. Use Set up subjects.' : ''}</p>}
+            {list.length === 0 ? <p className="muted pad">{countIn(current.id) === 0 ? `No ${current.name} resources have been added yet.` : 'Nothing matches.'}</p> : (
+              <div className="res-grid">
+                {list.map(r => { const open = canOpen(r); const rq = myReq[r.id]; const boss = manages(r.subject_id); const n = approvedFor(r.id).length; return (
+                  <article key={r.id} className={'res-card' + (open ? ' open' : rq?.status === 'Waiting' ? ' waiting' : '')}>
+                    <div className="res-top">
+                      <span className="res-formats">{r.has_word && <span className="fmt word">Word</span>}{r.has_pdf && <span className="fmt pdf">PDF</span>}</span>
+                      {open ? <span className="pill good">Open to you</span> : rq?.status === 'Waiting' ? <span className="pill info">Waiting for approval</span> : <span className="pill lock">Locked</span>}
+                    </div>
+                    <h3>{r.title}</h3>
+                    {r.level && <p className="res-level">{r.level}</p>}
+                    {r.description && <p className="res-desc">{r.description}</p>}
+                    {!open && rq && rq.status !== 'Waiting' && rq.status !== 'Approved' && (
+                      <p className="res-note">{rq.status === 'Declined' ? 'Your request was declined' : 'Your access was removed'}{rq.decided_by_name ? ` by ${rq.decided_by_name}` : ''}{rq.decision_note ? `: ${rq.decision_note}` : '.'}</p>
+                    )}
+                    <div className="res-actions">
+                      {open && links[r.id].word_link && <a className="btn primary" href={links[r.id].word_link} target="_blank" rel="noreferrer noopener">Open Word</a>}
+                      {open && links[r.id].pdf_link && <a className="btn primary" href={links[r.id].pdf_link} target="_blank" rel="noreferrer noopener">Open PDF</a>}
+                      {!open && !rq && <button className="primary" onClick={() => setAsking(r)}>Request access</button>}
+                      {!open && rq?.status === 'Waiting' && <button onClick={() => withdraw(rq)}>Withdraw request</button>}
+                      {!open && rq && rq.status !== 'Waiting' && <button className="primary" onClick={() => setAsking(r)}>Ask again</button>}
+                    </div>
+                    {boss && (
+                      <div className="res-manage">
+                        <button className="link" onClick={() => setAccess(r)}>Access ({n})</button>
+                        <button className="link" onClick={() => setEditing({ ...r, word_link: links[r.id]?.word_link ?? '', pdf_link: links[r.id]?.pdf_link ?? '' })}>Edit</button>
+                        <button className="link danger-link" onClick={() => remove(r)}>Delete</button>
+                      </div>
+                    )}
+                  </article>
+                ) })}
+              </div>
+            )}
+          </section>
+        )}
+      </>)}
+
+      {asking && <AskModal resource={asking} subject={subjectName(asking.subject_id)} onClose={() => setAsking(null)} onSaved={() => { setAsking(null); load() }} />}
+      {editing && <ResourceForm row={editing} subjects={subjects.filter(s => manages(s.id))} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
+      {access && <AccessModal resource={access} requests={requests.filter(r => r.resource_id === access.id && r.requested_by !== me)} onClose={() => setAccess(null)} onChanged={load} />}
+    </>
+  )
+}
+
+/** Ask for one resource, saying why. */
+function AskModal({ resource, subject, onClose, onSaved }: { resource: any; subject: string; onClose: () => void; onSaved: () => void }) {
+  const [reason, setReason] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr('')
+    if (reason.trim().length < 10) return setErr('Say in a sentence why you need this resource.')
+    setBusy(true)
+    const { error } = await supabase.rpc('request_resource', { p_resource: resource.id, p_reason: reason })
+    setBusy(false)
+    if (error) setErr(friendly(error)); else onSaved()
+  }
+  return (
+    <Modal title="Request access" onClose={onClose}>
+      <form onSubmit={save}>
+        <p><b>{resource.title}</b><small className="block muted">{[subject, resource.level].filter(Boolean).join(' · ')}</small></p>
+        <div className="field"><label htmlFor="ask_reason">Why do you need this resource? <span className="req">*</span></label>
+          <textarea id="ask_reason" rows={4} required value={reason} onChange={e => setReason(e.target.value)} placeholder="For example: I teach spoken English to Class 4 at SOS Bhopal and need the lesson plans for this term." />
+          <small>The {subject} curriculum team reads this and decides. You will see the answer on this page.</small></div>
+        {err && <p className="error">{err}</p>}
+        <div className="actions"><span className="grow" /><button type="button" onClick={onClose}>Cancel</button><button className="primary" disabled={busy}>{busy ? 'Sending…' : 'Send request'}</button></div>
+      </form>
+    </Modal>
+  )
+}
+
+/** Add or change a resource: its details and the two Drive links. */
+function ResourceForm({ row, subjects, onClose, onSaved }: { row: any; subjects: any[]; onClose: () => void; onSaved: () => void }) {
+  const [v, setV] = useState<any>({ title: '', level: '', description: '', word_link: '', pdf_link: '', ...row })
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const set = (k: string, x: any) => setV((s: any) => ({ ...s, [k]: x }))
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr('')
+    if (!v.word_link.trim() && !v.pdf_link.trim()) return setErr('Add the Word link, the PDF link, or both.')
+    setBusy(true)
+    const { error } = await supabase.rpc('save_resource', { p_id: v.id ?? null, p_subject: v.subject_id, p_title: v.title, p_description: v.description || null, p_level: v.level || null, p_word: v.word_link || null, p_pdf: v.pdf_link || null })
+    setBusy(false)
+    if (error) setErr(friendly(error)); else onSaved()
+  }
+  return (
+    <Modal title={v.id ? 'Edit resource' : 'Add resource'} onClose={onClose} wide>
+      <form onSubmit={save}>
+        <div className="form-grid">
+          <div className="field"><label htmlFor="rs_subject">Subject <span className="req">*</span></label>
+            <select id="rs_subject" required value={v.subject_id ?? ''} onChange={e => set('subject_id', e.target.value)}>{subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+          <div className="field"><label htmlFor="rs_level">Who it is for</label><input id="rs_level" value={v.level ?? ''} placeholder="e.g. Classes 1 to 3" onChange={e => set('level', e.target.value)} /></div>
+          <div className="field span"><label htmlFor="rs_title">Name <span className="req">*</span></label><input id="rs_title" required value={v.title} placeholder="e.g. Spoken English curriculum, Term 1" onChange={e => set('title', e.target.value)} /></div>
+          <div className="field span"><label htmlFor="rs_desc">What it covers</label><textarea id="rs_desc" rows={2} value={v.description ?? ''} onChange={e => set('description', e.target.value)} />
+            <small>Everyone can read the name and this description. Only the links below are protected.</small></div>
+          <div className="field span"><label htmlFor="rs_word">Word copy (Drive link)</label><input id="rs_word" inputMode="url" placeholder="https://" value={v.word_link} onChange={e => set('word_link', e.target.value)} /></div>
+          <div className="field span"><label htmlFor="rs_pdf">PDF copy (Drive link)</label><input id="rs_pdf" inputMode="url" placeholder="https://" value={v.pdf_link} onChange={e => set('pdf_link', e.target.value)} />
+            <small>{DRIVE_HELP}</small></div>
+        </div>
+        {err && <p className="error">{err}</p>}
+        <div className="actions"><span className="grow" /><button type="button" onClick={onClose}>Cancel</button><button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button></div>
+      </form>
+    </Modal>
+  )
+}
+
+/** Everyone who asked for one resource: who has access now, with the reason they gave, and the history. */
+function AccessModal({ resource, requests, onClose, onChanged }: { resource: any; requests: any[]; onClose: () => void; onChanged: () => void }) {
+  const [err, setErr] = useState('')
+  const run = async (call: PromiseLike<{ error: any }>) => { setErr(''); const { error } = await call; if (error) setErr(friendly(error)); else onChanged() }
+  const pill = (s: string) => (s === 'Approved' ? 'good' : s === 'Waiting' ? 'info' : 'warn')
+  return (
+    <Modal title={`Access: ${resource.title}`} onClose={onClose} wide>
+      {err && <p className="error">{err}</p>}
+      {requests.length === 0 ? <p className="muted">Nobody has asked for this resource yet.</p> : (
+        <div className="table-wrap"><table>
+          <thead><tr><th>Person</th><th>Why they need it</th><th>Status</th><th /></tr></thead>
+          <tbody>{requests.map(r => (
+            <tr key={r.id}>
+              <td><b>{r.requester_name}</b><small className="block muted">asked {fmtDate(r.created_at.slice(0, 10))}</small></td>
+              <td className="res-reason">{r.reason}</td>
+              <td><span className={'pill ' + pill(r.status)}>{r.status}</span>{r.decided_by_name && <small className="block muted">{r.decided_by_name}{r.decision_note ? `: ${r.decision_note}` : ''}</small>}</td>
+              <td className="row-actions">
+                {r.status === 'Waiting' && <><button className="link" onClick={() => run(supabase.rpc('decide_resource_request', { p_id: r.id, p_approve: true, p_note: null }))}>Approve</button>
+                  <button className="link danger-link" onClick={() => run(supabase.rpc('decide_resource_request', { p_id: r.id, p_approve: false, p_note: null }))}>Decline</button></>}
+                {r.status === 'Approved' && <button className="link danger-link" onClick={() => { if (window.confirm(`Remove ${r.requester_name}'s access to this resource?`)) run(supabase.rpc('remove_resource_access', { p_id: r.id, p_note: null })) }}>Remove access</button>}
+              </td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+      <p className="muted">Removing access hides the links in the portal. Someone who saved a link can still open it unless the file's sharing is changed in Drive.</p>
+      <div className="actions"><span className="grow" /><button className="primary" onClick={onClose}>Done</button></div>
+    </Modal>
+  )
+}

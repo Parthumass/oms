@@ -337,3 +337,22 @@ tr.detail-row td { background: var(--bg); }
 .nav-parent .caret { font-size: 12px; opacity: .8; }
 .side nav .nav-sub a { padding-left: 28px; font-size: 14px; }
 @media (max-width: 860px) { .nav-group, .nav-sub { flex-direction: row; flex-wrap: wrap; } .side nav .nav-parent { width: auto; gap: 6px; } .side nav .nav-sub a { padding-left: 12px; } }
+
+/* resources */
+.res-notice { background: var(--purple-l); border: 1px solid #e3cdf3; border-left: 4px solid var(--purple); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 18px; color: var(--purple-d); }
+.res-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; padding: 16px; }
+.res-card { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-top: 4px solid #b9aec4; border-radius: var(--radius); padding: 12px 14px; background: #fff; }
+.res-card.open { border-top-color: var(--good); } .res-card.waiting { border-top-color: var(--orange); }
+.res-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.res-formats { display: flex; gap: 6px; }
+.fmt { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; border-radius: 4px; padding: 2px 7px; }
+.fmt.word { color: #1d4f91; background: #e4eefb; } .fmt.pdf { color: var(--bad); background: var(--bad-bg); }
+.pill.lock { color: var(--muted); background: #f1eef5; }
+.res-card h3 { font-size: 16px; margin: 4px 0 0; }
+.res-level { margin: 0; font-size: 13px; font-weight: 600; color: var(--purple); }
+.res-desc { margin: 0; color: var(--muted); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.res-note { margin: 0; font-size: 13px; color: var(--bad); }
+.res-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 8px; }
+.res-manage { display: flex; gap: 10px; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; font-size: 13px; }
+.res-reason { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 200px; }
+.title-row button.on { background: var(--purple-l); }

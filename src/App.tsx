@@ -31,8 +31,8 @@ import Updates, { useUnreadUpdates } from './pages/Updates'
 import Calendar from './pages/Calendar'
 import TimeOff, { useTimeOffToNote } from './pages/TimeOff'
 import Teams from './pages/Teams'
+import Resources, { useResourceAsks } from './pages/Resources'
 
-const MAPPINGS = '#mappings'
 const ROLE_LABEL: Record<string, string> = {
   admin: 'Admin', board: 'Board', centre_lead: 'Centre Lead', volunteer: 'Volunteer', partner: 'Partner',
 }
@@ -44,10 +44,11 @@ export default function App() {
   const [mailPrefs, setMailPrefs] = useState(false)
   const [viewing, setViewing] = useState(false)
   const [myAgreement, setMyAgreement] = useState(false)
-  // the Mappings menu: null = open only while one of its pages is showing
-  const [mapOpen, setMapOpen] = useState<boolean | null>(null)
+  // menu groups opened or closed by hand; a group is otherwise open only while one of its pages is showing
+  const [groupOpen, setGroupOpen] = useState<Record<string, boolean>>({})
   const updates = useUnreadUpdates(!!a.profile?.role && a.profile.active && !a.isPartner, a.profile?.id)
   const toNote = useTimeOffToNote(!!a.profile?.role && a.profile.active && a.canManage, a.profile?.id)
+  const resourceAsks = useResourceAsks(!!a.profile?.role && a.profile.active && !a.isPartner, a.profile?.id)
   const openTasks = useMyOpenTasks(!!a.profile?.role && a.profile.active && !a.isPartner, a.profile?.id)
   const signsAgreement = !!a.profile?.role && a.profile.active && (a.isVolunteer || !!a.profile.volunteer_id)
   const agreement = useAgreementStatus(signsAgreement && !a.viewAs, a.profile?.id)
@@ -80,13 +81,15 @@ export default function App() {
     ['/calendar', 'Calendar', !a.isPartner],
     ['/students', 'Students', a.canManage],
     ['/volunteers', 'Volunteers', a.canManage],
-    [MAPPINGS, 'Mappings', true],
+    ['/classes', 'Classes', a.canManage],
+    ['/training', 'Trainings / Meetings', !a.isPartner],
     ['/tasks', openTasks ? `Tasks (${openTasks})` : 'Tasks', !a.isPartner],
     ['/time-off', toNote ? `Time off (${toNote})` : 'Time off', !a.isPartner],
     ['/attendance', 'Attendance', true],
     ['/assessments', 'Assessments', true],
     ['/holistic', 'Holistic assessment', SHOW_HOLISTIC && !a.isPartner],
     ['/my-training', 'My trainings / meetings', a.alsoVolunteer],
+    ['/resources', resourceAsks ? `Resources (${resourceAsks})` : 'Resources', !a.isPartner],
     ['/events', 'Events', !a.isPartner],
     ['/other-time', 'Other volunteer time', !a.isPartner],
     ['/checklist', 'Monthly checklist', a.canManage],
@@ -95,11 +98,36 @@ export default function App() {
     ['/teams', 'Teams', a.isStaff],
     ['/users', 'Logins', a.isStaff],
   ]
-  // Mappings opens a sub menu. With only one page in it for this person, that page is shown as a plain link.
-  const mappings = ([['/classes', 'Classes', a.canManage], ['/training', 'Trainings / Meetings', !a.isPartner]] as [string, string, boolean][]).filter(n => n[2])
-  const inMappings = mappings.some(m => where.pathname === m[0])
-  const showMap = mapOpen ?? inMappings
+  // Menu groups: a heading that opens a sub menu. Mappings is for everyone; the rest only for the board and admin team.
+  // A group with fewer than two pages for this person is shown as plain links.
+  const groups: { label: string; pages: string[]; on: boolean }[] = [
+    { label: 'People', pages: ['/students', '/volunteers'], on: a.isStaff },
+    { label: 'Mappings', pages: ['/classes', '/training'], on: true },
+    { label: 'Records', pages: ['/attendance', '/assessments', '/reports', '/checklist'], on: a.isStaff },
+    { label: 'Admin', pages: ['/setup', '/teams', '/users'], on: a.isStaff },
+  ]
+  const shown = nav.filter(n => n[2])
+  const groupOf = (to: string) => groups.find(g => g.on && g.pages.includes(to) && shown.filter(n => g.pages.includes(n[0])).length > 1)
   const link = (to: string, label: string) => <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'on' : '')}>{label}</NavLink>
+  const menu: React.ReactNode[] = []
+  const placed = new Set<string>()
+  for (const [to, label] of shown) {
+    const g = groupOf(to)
+    if (!g) { menu.push(link(to, label)); continue }
+    if (placed.has(g.label)) continue
+    placed.add(g.label)
+    const pages = shown.filter(n => g.pages.includes(n[0])).sort((x, y) => g.pages.indexOf(x[0]) - g.pages.indexOf(y[0]))
+    const inside = pages.some(n => where.pathname === n[0])
+    const open = groupOpen[g.label] ?? inside
+    menu.push(
+      <div key={g.label} className="nav-group">
+        <button type="button" className={'nav-parent' + (inside && !open ? ' has-on' : '')} aria-expanded={open} onClick={() => setGroupOpen(s => ({ ...s, [g.label]: !open }))}>
+          {g.label}<span className="caret" aria-hidden="true">{open ? '▾' : '▸'}</span>
+        </button>
+        {open && <div className="nav-sub">{pages.map(n => link(n[0], n[1]))}</div>}
+      </div>,
+    )
+  }
   const centre = a.lookups.centres.find(c => c.id === a.profile?.centre_id)
   const partner = a.lookups.partners.find(x => x.id === a.profile?.partner_id)
 
@@ -109,16 +137,7 @@ export default function App() {
       <aside className="side">
         <div className="brand"><img src={LOGO} alt="" /><span>Pratyagra<small>Operations Portal</small></span></div>
         <nav>
-          {nav.filter(n => n[2]).map(([to, label]) => to !== MAPPINGS ? link(to, label)
-            : mappings.length < 2 ? mappings.map(m => link(m[0], m[1]))
-            : (
-              <div key={to} className="nav-group">
-                <button type="button" className={'nav-parent' + (inMappings && !showMap ? ' has-on' : '')} aria-expanded={showMap} onClick={() => setMapOpen(!showMap)}>
-                  {label}<span className="caret" aria-hidden="true">{showMap ? '▾' : '▸'}</span>
-                </button>
-                {showMap && <div className="nav-sub">{mappings.map(m => link(m[0], m[1]))}</div>}
-              </div>
-            ))}
+          {menu}
         </nav>
         <div className="who">
           <b>{a.profile?.full_name || loginName(a.profile?.email)}</b>
@@ -147,6 +166,7 @@ export default function App() {
           {!a.isPartner && <Route path="/tasks" element={<Tasks />} />}
           {!a.isPartner && <Route path="/time-off" element={<TimeOff />} />}
           {a.isStaff && <Route path="/teams" element={<Teams />} />}
+          {!a.isPartner && <Route path="/resources" element={<Resources />} />}
           <Route path="/attendance" element={<Attendance />} />
           <Route path="/assessments" element={<Assessments />} />
           {SHOW_HOLISTIC && !a.isPartner && <Route path="/holistic" element={<Holistic />} />}
