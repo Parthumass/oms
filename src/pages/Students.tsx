@@ -32,7 +32,7 @@ export default function Students() {
   const fields: Field[] = [
     { key: 'code', label: 'Code', form: false },
     { key: 'full_name', label: 'Name', required: true },
-    { key: 'centre_id', label: 'Centre', type: 'select', options: a.isLead ? o.centres : o.allCentres, required: true, locked: a.isLead },
+    { key: 'centre_id', label: 'Centre', type: 'select', options: a.isLead ? o.centres : o.allCentres, required: true, locked: a.isLead && o.centres.length < 2, list: (r: any) => o.allCentres.find(c => c.value === r.centre_id)?.label ?? '' },
     { key: 'standard', label: 'Class', help: 'The class or standard only, for example 6.' },
     { key: 'section', label: 'Section', help: 'For example A. Leave empty if the class has no sections.' },
     { key: 'gender', label: 'Gender', type: 'select', options: GENDERS },

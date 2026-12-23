@@ -52,7 +52,7 @@ function ManageTraining() {
       list: r => (r.audience === 'Everyone' ? '' : <span className="pill info">{r.audience}</span>) },
     { key: 'topic_id', label: 'Training', type: 'select', options: topics.map(t => ({ value: t.id, label: t.name + (t.is_core ? ' (core)' : '') })),
       help: 'If this session delivers one of the trainings, pick it. Everyone marked present is then recorded as having completed it.' },
-    { key: 'centre_id', label: 'Centre', type: 'select', options: a.isLead ? o.centres : o.allCentres, required: a.isLead, locked: a.isLead,
+    { key: 'centre_id', label: 'Centre', type: 'select', options: a.isLead ? o.centres : o.allCentres, required: a.isLead, locked: a.isLead && o.centres.length < 2, list: (r: any) => o.allCentres.find(c => c.value === r.centre_id)?.label ?? '',
       help: a.isLead ? undefined : 'Leave empty for a session open to every centre.',
       list: r => o.allCentres.find(c => c.value === r.centre_id)?.label ?? 'All centres' },
     { key: 'mode', label: 'Mode', type: 'select', options: MODES, list: false },

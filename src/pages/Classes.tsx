@@ -33,7 +33,7 @@ export default function Classes() {
   const subjectNames = [...subjects, ...[...new Set(all.map(c => (c.subject ?? '').trim()).filter(Boolean))].filter(x => !subjects.some(n => n.toLowerCase() === x.toLowerCase())).sort()]
   const fields: Field[] = [
     { key: 'name', label: 'Class name', required: true },
-    { key: 'centre_id', label: 'Centre', type: 'select', options: a.isLead ? o.centres : o.allCentres, required: true, locked: a.isLead },
+    { key: 'centre_id', label: 'Centre', type: 'select', options: a.isLead ? o.centres : o.allCentres, required: true, locked: a.isLead && o.centres.length < 2, list: (r: any) => o.allCentres.find(c => c.value === r.centre_id)?.label ?? '' },
     { key: 'subject', label: 'Subject', type: 'select', options: subjectNames, required: true,
       help: 'The subjects from the Resources page. The curriculum team of that subject can see this class and set up class feedback for its teachers.' },
     { key: 'volunteer_id', label: 'Volunteer', type: 'select', options: o.allVolunteers,

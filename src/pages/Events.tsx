@@ -22,7 +22,7 @@ export default function Events() {
   const fields: Field[] = [
     { key: 'event_date', label: 'Date', type: 'date', required: true },
     { key: 'name', label: 'Event', required: true },
-    { key: 'centre_id', label: 'Centre', type: 'select', options: a.isLead ? o.centres : o.allCentres, required: true, locked: a.isLead },
+    { key: 'centre_id', label: 'Centre', type: 'select', options: a.isLead ? o.centres : o.allCentres, required: true, locked: a.isLead && o.centres.length < 2, list: (r: any) => o.allCentres.find(c => c.value === r.centre_id)?.label ?? '' },
     { key: 'duration_min', label: 'Minutes', type: 'number' },
     { key: 'sdg', label: 'UN goal (SDG)', type: 'select', options: SDGS, list: false },
     { key: 'outcome', label: 'Impact / outcome', type: 'textarea', list: false },
