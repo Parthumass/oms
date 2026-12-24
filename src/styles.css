@@ -412,3 +412,5 @@ tr.detail-row td { background: var(--bg); }
 .exam-chip.in { border-style: solid; border-color: #9fcfae; background: #eef8f1; }
 .exam-chip.cur { outline: 2px solid #5b3478; outline-offset: 1px; }
 .exam-chip:hover { filter: brightness(.97); }
+
+.tick-row { display: flex; align-items: center; gap: 8px; } .tick-row > .tick { flex: 1; min-width: 0; } .tick-row > .link { white-space: nowrap; font-size: 13px; padding-right: 8px; }

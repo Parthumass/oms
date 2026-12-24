@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth'
 import { downloadCsv, fmtDate, friendly } from '../lib/util'
 import { MODES, useOptions } from './common'
 import { useTeams } from './Teams'
+import { TeamMeetings } from '../components/TeamMeetings'
 
 export default function Training() {
   const a = useAuth()
@@ -402,6 +403,7 @@ export function MyTraining() {
   return (
     <>
       <h1>My trainings / meetings</h1>
+      <TeamMeetings />
       <section className="card">
         <div className="card-head"><h2>Trainings assigned to me: {todo.filter(t => t.completed_on).length} of {todo.length} done</h2></div>
         <div className="table-wrap"><table>

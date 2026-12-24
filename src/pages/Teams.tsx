@@ -43,16 +43,18 @@ function TeamMembers({ team, onClose }: { team: any; onClose: () => void }) {
   const a = useAuth()
   const [staff, setStaff] = useState<any[]>([])
   const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [leads, setLeads] = useState<Set<string>>(new Set())
   const [q, setQ] = useState('')
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(true)
   useEffect(() => {
     Promise.all([
       supabase.from('profiles').select('id, full_name, email, code, role, title, volunteer_id, active').limit(2000),
-      supabase.from('team_members').select('volunteer_id, profile_id').eq('team_id', team.id),
+      supabase.from('team_members').select('volunteer_id, profile_id, is_lead').eq('team_id', team.id),
     ]).then(([p, m]) => {
       setStaff((p.data ?? []).filter((x: any) => x.active && x.role && x.role !== 'partner' && !x.volunteer_id))
       setPicked(new Set((m.data ?? []).map((r: any) => (r.volunteer_id ? 'v:' + r.volunteer_id : 'p:' + r.profile_id))))
+      setLeads(new Set((m.data ?? []).filter((r: any) => r.is_lead).map((r: any) => (r.volunteer_id ? 'v:' + r.volunteer_id : 'p:' + r.profile_id))))
       setLoading(false)
     })
   }, [team.id])
@@ -70,7 +72,15 @@ function TeamMembers({ team, onClose }: { team: any; onClose: () => void }) {
     const res = on
       ? await supabase.from('team_members').delete().eq('team_id', team.id).eq(col, o.id)
       : await supabase.from('team_members').insert({ team_id: team.id, [col]: o.id } as any)
-    if (res.error) { setErr(friendly(res.error)); setPicked(picked) }
+    if (res.error) { setErr(friendly(res.error)); setPicked(picked) } else if (on) setLeads(l => { const n = new Set(l); n.delete(o.key); return n })
+  }
+  // a team lead can add and run the team's own meetings
+  const toggleLead = async (o: Person) => {
+    setErr('')
+    const on = leads.has(o.key)
+    const { error } = await supabase.from('team_members').update({ is_lead: !on }).eq('team_id', team.id).eq(o.login ? 'profile_id' : 'volunteer_id', o.id)
+    if (error) return setErr(friendly(error))
+    setLeads(l => { const n = new Set(l); on ? n.delete(o.key) : n.add(o.key); return n })
   }
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase()
@@ -80,12 +90,15 @@ function TeamMembers({ team, onClose }: { team: any; onClose: () => void }) {
   }, [q, people, loading])
   return (
     <Modal title={`Members of ${team.name}`} onClose={onClose}>
-      <p className="muted">Tick everyone in this team. Changes save straight away. A person can be in more than one team.</p>
+      <p className="muted">Tick everyone in this team. Changes save straight away. A person can be in more than one team. A team lead can add meetings for the team, invite its members and send the calendar invites.</p>
       <div className="row"><input placeholder="Search by name, ID, role or centre" value={q} onChange={e => setQ(e.target.value)} /><span className="muted">{picked.size} selected</span></div>
       {err && <p className="error">{err}</p>}
       <div className="ticklist">
         {loading ? <p className="muted">Loading…</p> : shown.map(o => (
-          <label key={o.key} className="tick"><input type="checkbox" checked={picked.has(o.key)} onChange={() => toggle(o)} /><span>{o.label}</span><small>{o.sub}</small></label>
+          <div key={o.key} className="tick-row">
+            <label className="tick"><input type="checkbox" checked={picked.has(o.key)} onChange={() => toggle(o)} /><span>{o.label}{leads.has(o.key) && <> <span className="pill good">Team lead</span></>}</span><small>{o.sub}</small></label>
+            {picked.has(o.key) && <button className="link" onClick={() => toggleLead(o)}>{leads.has(o.key) ? 'Remove as lead' : 'Make team lead'}</button>}
+          </div>
         ))}
       </div>
       <div className="actions"><span className="grow" /><button className="primary" onClick={onClose}>Done</button></div>

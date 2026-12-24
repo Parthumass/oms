@@ -6,6 +6,7 @@ import { fmtDate, friendly, iso, monthLabel, today, WEEKDAYS } from '../lib/util
 import { Modal } from '../components/ui'
 import { RequestModal, RequestKind } from '../components/Schedule'
 import { ClassChangeForm, ClassChangeRequests } from '../components/ClassChanges'
+import { useLedTeams } from '../components/TeamMeetings'
 import { useOptions } from './common'
 
 /** A meeting link that is safe to open: web links only, with https:// added when it was typed without. */
@@ -42,6 +43,7 @@ export default function Calendar() {
   const [kinds, setKinds] = useState<Set<string>>(new Set(['class', 'task', 'training', 'booking', 'event']))
   const [away, setAway] = useState('all')   // time off: 'all', 'none' or one person's login id
   const [adding, setAdding] = useState<'menu' | RequestKind | null>(null)
+  const ledTeams = useLedTeams()
   const [holiday, setHoliday] = useState(false)
   /** may this person change things at this centre (null = every centre)? */
   const manages = (centre?: string | null) => a.managesCentre(centre)
@@ -219,6 +221,7 @@ export default function Calendar() {
               ? <Link className="btn" to="/classes?add=1"><b>New regular class</b><small>A class that repeats every week. Opens the Classes page.</small></Link>
               : <button onClick={() => setAdding('new_class')}><b>New regular class</b><small>Propose a class that repeats every week. Your centre lead approves it.</small></button>}
             {!a.isVolunteer && !a.isPartner && <Link className="btn" to="/training?add=1"><b>Training or meeting</b><small>A meeting or a training session. Opens Trainings / Meetings.</small></Link>}
+            {a.isVolunteer && ledTeams.length > 0 && <Link className="btn" to="/training?team=1"><b>Team meeting</b><small>A meeting for {ledTeams.map(t => t.name).join(', ')}, the team you lead.</small></Link>}
             <button onClick={() => setAdding('room')}><b>Room booking</b><small>Reserve one of the Zoom rooms for something else.</small></button>
             {a.canManage && <Link className="btn" to="/events?add=1"><b>Event</b><small>An activity day, a visit or a celebration. Opens Events.</small></Link>}
             {a.canManage && <button onClick={() => { setAdding(null); setHoliday(true) }}><b>Holiday</b><small>A day off: every regular class that day is cancelled.</small></button>}
