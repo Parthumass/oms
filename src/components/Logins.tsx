@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth, Role } from '../lib/auth'
 import { START_PASSWORD, friendly, genPassword, loginName } from '../lib/util'
@@ -9,13 +9,14 @@ export const ROLES: { value: Role; label: string }[] = [
   { value: 'volunteer', label: 'Volunteer' }, { value: 'partner', label: 'Partner' },
 ]
 
-function Handover({ login, password, code, onClose, isReset }: { login: string; password: string; code?: string; onClose: () => void; isReset?: boolean }) {
+function Handover({ login, password, code, onClose, isReset, mail }: { login: string; password: string; code?: string; onClose: () => void; isReset?: boolean; mail?: string }) {
   const [copied, setCopied] = useState(false)
   const text = `Pratyagra portal: ${window.location.origin}${import.meta.env.BASE_URL}\n${code ? `ID: ${code}\n` : ''}Login name: ${login}\nPassword: ${password}`
   return (
     <>
       <p className="ok">{isReset ? 'Password changed.' : 'Login created.'} Pass these details on now; the password is not shown again.</p>
       <pre className="creds">{text}</pre>
+      {mail && <p className={mail.startsWith('These details') ? 'notice' : 'muted'}>{mail}</p>}
       <p className="muted">The first time they sign in, the portal asks them to set a password of their own before anything else opens.</p>
       <div className="actions">
         <button onClick={async () => { try { await navigator.clipboard.writeText(text); setCopied(true) } catch { setCopied(false) } }}>{copied ? 'Copied' : 'Copy details'}</button>
@@ -24,6 +25,14 @@ function Handover({ login, password, code, onClose, isReset }: { login: string; 
     </>
   )
 }
+
+/** What to tell the person who created the login about the email. */
+const mailNote = (res: string | null | undefined, error?: any) =>
+  error ? `The email was not sent: ${friendly(error)}`
+    : !res ? ''
+    : res.startsWith('queued:') ? `These details are also being emailed to ${res.slice(7)}. Portal emails go out in batches, so it can take up to an hour.`
+    : res === 'off' ? 'Not emailed: portal emails are switched off (Admin, Setup, Email).'
+    : 'Not emailed: there is no email address for this person, or they have switched portal emails off.'
 
 function PasswordField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
@@ -49,8 +58,16 @@ export function CreateLogin(p: {
   })
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState<{ code: string; login: string } | null>(null)
+  const [done, setDone] = useState<{ code: string; login: string; mail?: string } | null>(null)
   const set = (k: string, x: any) => setV((s: any) => ({ ...s, [k]: x }))
+  // where to email the details: the volunteer's own address when there is one, and it can be typed or changed
+  const [email, setEmail] = useState('')
+  useEffect(() => {
+    if (!v.volunteer_id) return
+    let off = false
+    supabase.from('volunteers').select('email').eq('id', v.volunteer_id).maybeSingle().then(({ data }) => { if (!off && data?.email) setEmail(e => e || data.email) })
+    return () => { off = true }
+  }, [v.volunteer_id])
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setErr(''); setBusy(true)
     const { data, error } = await supabase.rpc('create_login', {
@@ -61,12 +78,17 @@ export function CreateLogin(p: {
     })
     setBusy(false)
     if (error) return setErr(/login name is already taken/i.test(error.message ?? '') ? 'That login name is already taken. Add a number to it, for example ' + (v.login.includes('@') ? v.login.replace('@', '2@') : v.login + '2') + '.' : friendly(error))
-    setDone(data as any)
+    let mail = ''
+    if (email.trim()) {
+      const sent = await supabase.rpc('send_login_details', { p_user: (data as any).id, p_password: v.password, p_email: email.trim() })
+      mail = mailNote(sent.data as any, sent.error)
+    }
+    setDone({ ...(data as any), mail })
   }
   const finish = () => { p.onDone(); p.onClose() }
   return (
     <Modal title="Create login" onClose={done ? finish : p.onClose}>
-      {done ? <Handover login={done.login} code={done.code} password={v.password} onClose={finish} /> : (
+      {done ? <Handover login={done.login} code={done.code} password={v.password} mail={done.mail} onClose={finish} /> : (
         <form onSubmit={save}>
           <div className="form-grid">
             <div className="field"><label htmlFor="lg_name">Full name</label><input id="lg_name" required value={v.full_name} onChange={e => set('full_name', e.target.value)} /></div>
@@ -83,6 +105,9 @@ export function CreateLogin(p: {
               <select id="lg_vol" required={v.role === 'volunteer'} disabled={!!p.preset?.volunteer_id} value={v.volunteer_id} onChange={e => set('volunteer_id', e.target.value)}>
                 <option value="">{v.role === 'volunteer' ? 'Select…' : 'None'}</option>{p.volunteers.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div>}
             <PasswordField value={v.password} onChange={x => set('password', x)} />
+            <div className="field span"><label htmlFor="lg_mail">Email the login details to (optional)</label>
+              <input id="lg_mail" type="email" autoComplete="off" placeholder="name@example.com" value={email} onChange={e => setEmail(e.target.value)} />
+              <small>Their own email address. The login name and this first password are emailed to them, and the address is kept for their portal reminders. Leave empty to hand the details over yourself.</small></div>
           </div>
           {err && <p className="error">{err}</p>}
           <div className="actions"><span className="grow" /><button type="button" onClick={p.onClose}>Cancel</button><button className="primary" disabled={busy}>{busy ? 'Creating…' : 'Create login'}</button></div>
@@ -97,17 +122,22 @@ export function ResetPassword({ profile, onClose }: { profile: { id: string; ema
   const [pw, setPw] = useState(START_PASSWORD)
   const [err, setErr] = useState('')
   const [done, setDone] = useState(false)
+  const [send, setSend] = useState(true)
+  const [mail, setMail] = useState('')
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setErr('')
     const { error } = await supabase.rpc('reset_login_password', { p_user: profile.id, p_password: pw })
-    if (error) setErr(friendly(error)); else setDone(true)
+    if (error) return setErr(friendly(error))
+    if (send) { const sent = await supabase.rpc('send_login_details', { p_user: profile.id, p_password: pw, p_reset: true }); setMail(mailNote(sent.data as any, sent.error)) }
+    setDone(true)
   }
   return (
     <Modal title={`Reset password: ${profile.full_name || loginName(profile.email)}`} onClose={onClose}>
-      {done ? <Handover isReset login={loginName(profile.email)} password={pw} onClose={onClose} /> : (
+      {done ? <Handover isReset login={loginName(profile.email)} password={pw} mail={mail} onClose={onClose} /> : (
         <form onSubmit={save}>
           <p className="muted">This replaces their current password straight away. They will be asked to set their own again when they next sign in.</p>
           <div className="form-grid"><PasswordField value={pw} onChange={setPw} /></div>
+          <label className="check"><input type="checkbox" checked={send} onChange={e => setSend(e.target.checked)} /> Email the new password to them, if the portal has their email address</label>
           {err && <p className="error">{err}</p>}
           <div className="actions"><span className="grow" /><button type="button" onClick={onClose}>Cancel</button><button className="primary">Set new password</button></div>
         </form>
