@@ -48,7 +48,7 @@ returns text language sql immutable set search_path = '' as $$
       || E'1. The portal asks you to set a password of your own. Nothing else opens until you do.\n'
       || case when p_agreement then E'2. The portal asks you to read and sign the volunteer agreement.\n3. ' else '2. ' end
       || E'The portal opens.\n\n'
-      || E'If you were not expecting this email, reply to it and let us know.\n\n'
+      || E'For any issues, write to management@pratyagra.org, or reach out to Parth Gupta or Nikita Saxena.\n\n'
       || 'Pratyagra Education Foundation'
 $$;
 
@@ -81,7 +81,7 @@ returns text language sql immutable set search_path = '' as $$
   ||     '<li>The portal opens.</li></ol>'
   || '</td></tr>'
   || '<tr><td style="padding:14px 28px 22px;font-size:12.5px;line-height:1.5;color:#6b6478;border-top:1px solid #eee9f3;">'
-  ||   'If you were not expecting this email, reply to it and let us know.<br>Pratyagra Education Foundation</td></tr>'
+  ||   'For any issues, write to <a href="mailto:management@pratyagra.org" style="color:#5b3478;">management@pratyagra.org</a>, or reach out to Parth Gupta or Nikita Saxena.<br>Pratyagra Education Foundation</td></tr>'
   || '</table></div>'
 $$;
 
