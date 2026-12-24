@@ -119,6 +119,15 @@ export default function Attendance() {
     const { error } = await supabase.from('attendance').upsert(rows)
     if (error) setErr(friendly(error)); else load()
   }
+  // wipe every mark on one date, for when the wrong date was filled
+  const marked = (s: any) => students.filter(st => marks[key(s.id, st.id)]).length
+  const clearDay = async (s: any) => {
+    const n = marked(s)
+    if (!n || !window.confirm(`Clear all ${n} marks on ${fmtDate(s.session_date)}? Every student goes back to blank for that date.`)) return
+    setErr('')
+    const { error } = await supabase.from('attendance').delete().eq('session_id', s.id)
+    if (error) setErr(friendly(error)); else load()
+  }
   // "Mark all present" works on today's class, or the latest date on the sheet that I may mark.
   const mine = sessions.filter(canEdit)
   const markDay = mine.find(s => s.session_date === today()) ?? mine[mine.length - 1] ?? null
@@ -206,6 +215,11 @@ export default function Attendance() {
                       <button className="all-x" disabled={loading || blanks(s).length === 0} onClick={() => fillBlanks(s, 'X')}
                         title="Mark all present: every unmarked student gets X. Absent (AB) marks are kept."
                         aria-label={`Mark all present on ${fmtDate(s.session_date)}`}>All X</button>
+                    )}
+                    {canEdit(s) && students.length > 0 && (
+                      <button className="all-x clear" disabled={loading || marked(s) === 0} onClick={() => clearDay(s)}
+                        title="Clear all: removes every mark on this date, present and absent."
+                        aria-label={`Clear all marks on ${fmtDate(s.session_date)}`}>Clear</button>
                     )}
                   </th>
                 ) })}
