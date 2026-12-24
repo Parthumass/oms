@@ -51,7 +51,8 @@ function sendPortalEmails() {
   for (const m of waiting) {
     if (MailApp.getRemainingDailyQuota() < 1) break;          // Gmail's own daily limit reached; the rest go tomorrow
     try {
-      GmailApp.sendEmail(m.to_email, m.subject, m.body, { name: FROM_NAME });
+      // m.html is the formatted version, when the portal made one; m.body is always the plain text
+      GmailApp.sendEmail(m.to_email, m.subject, m.body, m.html ? { name: FROM_NAME, htmlBody: m.html } : { name: FROM_NAME });
       sent.push(m.id);
     } catch (e) {
       console.error('Could not send to ' + m.to_email + ': ' + e);
