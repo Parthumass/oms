@@ -195,6 +195,23 @@ function PeoplePicker({ title, session, what, people, note, onClose }: { title: 
     }
     setPicked(next); setBusy(false)
   }
+  // tick or untick everyone in the list as it is filtered now
+  const setAll = async (list: Person[], on: boolean) => {
+    setErr(''); setBusy(true)
+    const todo = list.filter(o => picked.has(o.key) !== on)
+    const next = new Set(picked)
+    for (const login of [false, true]) {
+      const ids = todo.filter(o => o.login === login).map(o => o.id)
+      if (!ids.length) continue
+      const col = login ? 'profile_id' : 'volunteer_id'
+      const res = on
+        ? await supabase.from(table(login)).insert(ids.map(id => ({ session_id: session.id, [col]: id })) as any)
+        : await supabase.from(table(login)).delete().eq('session_id', session.id).in(col, ids)
+      if (res.error) { setErr(friendly(res.error)); break }
+      for (const o of todo) if (o.login === login) on ? next.add(o.key) : next.delete(o.key)
+    }
+    setPicked(next); setBusy(false)
+  }
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase()
     const list = s ? people.filter(o => (o.label + ' ' + (o.sub ?? '')).toLowerCase().includes(s)) : people
@@ -212,6 +229,12 @@ function PeoplePicker({ title, session, what, people, note, onClose }: { title: 
         </div>
       )}
       <div className="row"><input placeholder="Search by name, ID or role" value={q} onChange={e => setQ(e.target.value)} /><span className="muted">{picked.size} selected</span></div>
+      {!loading && shown.length > 0 && (
+        <div className="row" style={{ marginTop: 6 }}>
+          <button className="link" disabled={busy || shown.every(o => picked.has(o.key))} onClick={() => setAll(shown, true)}>{q.trim() ? `Tick all ${shown.length} shown` : `Select all ${shown.length}`}</button>
+          <button className="link" disabled={busy || !shown.some(o => picked.has(o.key))} onClick={() => setAll(shown, false)}>{q.trim() ? 'Untick all shown' : 'Clear all'}</button>
+        </div>
+      )}
       {err && <p className="error">{err}</p>}
       <div className="ticklist">
         {loading ? <p className="muted">Loading…</p> : shown.length === 0 ? <p className="muted">Nobody to choose from yet.</p> :
